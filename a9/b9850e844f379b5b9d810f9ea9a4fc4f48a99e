@@ -1,0 +1,21 @@
+plugins/rossum-sa/skills/coupa-baseline-reference/SKILL.md
+  s_ba80ddee27f418::t_5c715035363089 3,11-12
+plugins/rossum-sa/skills/coupa-baseline-reference/reference.md
+  s_ba80ddee27f418::t_2a2d6153b3d775 28-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a9b9850e844f379b5b9d810f9ea9a4fc4f48a99e",
+  "prompts": {},
+  "sessions": {
+    "s_ba80ddee27f418": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_ba80ddee27f418",
+        "model": "unknown"
+      },
+      "human_author": "Martin Kazík <martin.kazik@rossum.ai>"
+    }
+  }
+}
