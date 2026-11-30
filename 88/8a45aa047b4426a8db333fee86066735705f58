@@ -1,0 +1,25 @@
+plugins/rossum-sa/.claude-plugin/plugin.json
+  s_f4b9ebdf7840ce::t_6c3bc31e554282 4
+plugins/rossum-sa/mcp-servers/rossum-api/server.py
+  s_f4b9ebdf7840ce::t_8c16c1d1afd5c0 235
+plugins/rossum-sa/skills/coupa-baseline-reference/SKILL.md
+  s_f4b9ebdf7840ce::t_9b582060212d1e 3
+plugins/rossum-sa/skills/coupa-baseline-reference/reference.md
+  s_f4b9ebdf7840ce::t_7b7188d06ec72b 32-33,35,40-41,47,56,60,62,103,119,132,136-138,148,151,155,170,180,191,193,203,214,219,223,229,249,272,336,367,373-374,383-384,519,533,542-543,545,568,700,706,929-930,984-985,991,997,1028-1029,1033-1034,1067,1077,1188,1283,1288-1297,1299-1306,1314-1315,1332,1342,1352-1360,1362,1364,1372,1409-1410,1690,1782-1783,1874,1878
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "888a45aa047b4426a8db333fee86066735705f58",
+  "prompts": {},
+  "sessions": {
+    "s_f4b9ebdf7840ce": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9dde8e3a-fc54-4b97-9bdb-3ce330ef9fb1",
+        "model": "unknown"
+      },
+      "human_author": "Martin Kazík <martin.kazik@rossum.ai>"
+    }
+  }
+}
