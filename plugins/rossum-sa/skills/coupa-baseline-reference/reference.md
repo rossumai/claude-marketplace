@@ -25,6 +25,8 @@
 
 ## 0. Which CIB am I looking at?
 
+**Naming.** CIB is now also called **AP Base**; the two names are interchangeable. Object names keep the CIB form (` (CIB)` suffixes, the `Coupa Integration Baseline` workspace), so search for `CIB`.
+
 Two baselines are in production. **CIB 2.0 is a fresh install only — there is no in-place upgrade path from 1.x**, so an organisation runs one or the other, never a mixture. Establish which one before answering anything about a live org: the queue topology, the export chain and the hook names all differ.
 
 | Signal | CIB 1.x | CIB 2.0 |
