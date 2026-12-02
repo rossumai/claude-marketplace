@@ -51,7 +51,8 @@ deliberate: the routing rule moves the document on the inbox's current value, so
 must equal that value. If Record kept the older correction instead, the document would go to the
 queue for one type and Restore would give it another. If the new prediction stops for review, a
 person can correct it again, and Record records that. If it passes automation, the document routes
-on the new prediction without review.
+on the new prediction without review. So avoid routing documents back to an intake queue with re-import while this
+part is attached.
 
 The public API describes `updated_datapoints` as datapoint (content-node) ids. The hook also accepts
 the schema id, so the check holds under either reading.
