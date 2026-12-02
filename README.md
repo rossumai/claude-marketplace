@@ -181,7 +181,7 @@ When `rossum-sa` is enabled, Claude automatically gets domain knowledge for:
 - **Export Pipeline (Request Processor)** — multi-stage API integration engine, SFTP export, auth, response handling
 - **Coupa Integration Baseline (CIB)** — both baselines: schema, MDH matching, export pipeline, business rules, e-invoicing queues and deployment scoping
 - **prd2 CLI** — deployment and management commands
-- **rdc CLI** — Rossum Deployment as Code, the newer prd2 alternative: `sync`, `migrate` promotion, overlays, testkit; Claude picks rdc or prd2 from the project's root marker (`rdc.toml` vs `prd_config.yaml`)
+- **rdc CLI** — Rossum Deployment as Code, the newer prd2 alternative: points Claude at rdc's own `--help` and generated `CLAUDE.md`, plus the prd2 → rdc map, partial releases (`migrate --only @NAME`), per-env values and `--carry`; Claude picks rdc or prd2 from the project's root marker (`rdc.toml` vs `prd_config.yaml`)
 - **Structured Formats Import (SFI)** — XML/JSON import setup, XPath/JMESPath selectors, e-invoicing (ZUGFeRD, X-Rechnung)
 - **E-invoicing** — route chooser (B2Brouter extension, hosted upload import, plain SFI); B2Brouter importer setup, settings, mapping, validation display; French B2Brouter reporting jobs; Sproom intake
 - **Approval workflows** — read-only workflow/step/run/activity API + the `reset` action, step modes & conditions, approver assignees (a paid, Rossum-configured feature)
