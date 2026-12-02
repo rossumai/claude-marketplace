@@ -69,5 +69,5 @@ with the default seams filled, passed the 4 production test cases on the real `t
 runtime with a stubbed `rossum_api` client: a fixed type beats older metadata (other metadata keys
 kept), a fixed type with no metadata, a fixed type whose metadata already matches (no PATCH), and a
 destination restoring from metadata. Two more cases passed: no metadata keeps the current value
-without an error, and no metadata with an empty field shows an error. The repo has no harness for
-running part fragments, so the cases are not committed.
+without an error, and no metadata with an empty field shows an error. The cases are in
+`tests/test_routing_parts.py`, which runs the fragment filled with the `part.json` defaults.

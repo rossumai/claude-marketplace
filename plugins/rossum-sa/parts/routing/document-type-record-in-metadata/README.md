@@ -44,6 +44,15 @@ hook later rewrites the type on the same annotation, that write also passes both
 recorded as a correction. Record and Restore ran together in production without this happening.
 Check any other hook that writes the type field before you add this part.
 
+**Limit: a re-import into the inbox replaces a recorded correction.** The intake path records on
+every `initialize` on an intake queue. If a document returns to the inbox with `reimport: true`,
+the engine predicts again, and that prediction replaces a type a person corrected earlier. This is
+deliberate: the routing rule moves the document on the inbox's current value, so the recorded type
+must equal that value. If Record kept the older correction instead, the document would go to the
+queue for one type and Restore would give it another. If the new prediction stops for review, a
+person can correct it again, and Record records that. If it passes automation, the document routes
+on the new prediction without review.
+
 The public API describes `updated_datapoints` as datapoint (content-node) ids. The hook also accepts
 the schema id, so the check holds under either reading.
 
@@ -82,5 +91,5 @@ Production: the intake path and the human-correction path ran in one production 
 filled, passed 6 cases on the real `txscript` 1.2.0 runtime with a stubbed `rossum_api` client:
 intake record with a fresh read that keeps other metadata keys, no record on a destination
 `initialize`, a human correction (by datapoint id and by schema id), a non-human change ignored, and
-a human edit of another field ignored. The repo has no harness for running part fragments, so the
-cases are not committed.
+a human edit of another field ignored. The cases are in
+`tests/test_routing_parts.py`, which runs the fragment filled with the `part.json` defaults.

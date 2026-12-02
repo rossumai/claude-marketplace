@@ -159,6 +159,7 @@ def _requires_errors(d: Path, meta: dict) -> list[str]:
             continue
         if ref in seen:
             errs.append(f"{d.name}: requires lists {ref!r} twice")
+            continue
         seen.add(ref)
         if ref == own:
             errs.append(f"{d.name}: requires lists itself ({ref!r})")
