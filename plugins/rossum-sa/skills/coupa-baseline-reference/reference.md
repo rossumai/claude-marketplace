@@ -139,7 +139,7 @@ Every country queue is a **complete AP processing queue** carrying the whole CIB
 
 **[3.0.0] The US queue** is a copy of the header-level taxation queue — tax as one amount on the header, no tax codes — on the same engine, hooks and rules as that queue (its schema is node-for-node the header-level one, 228 nodes). It receives PDFs by email or upload only: there is no US ingestion configuration and no `Move to US queue` rule, and `Coupa E-Invoicing Status Sync (CIB)` is not bound to it. The renamed `Queue Templates` queues are still complete AP queues with every hook and rule bound; the release presents them as the queues to copy when a new queue is needed.
 
-Each country queue carries the locale of its market — `nl_BE`, `pl_PL`, `fr_FR`, `de_DE`, `it_IT`, `es_MX`, **[2.2.0]** `ro_RO`, **[3.0.0]** `en_US` (from v2.1.0; earlier trees had `en_GB` on all of them). The baseline queues keep `en_GB` (line level) and `en_US` (header level), the Inbox `en_GB`.
+Each country queue carries the locale of its market — `nl_BE`, `pl_PL`, `fr_FR`, `de_DE`, `it_IT`, `es_MX`, **[2.2.0]** `ro_RO`, **[3.0.0]** `en_US` (US). Market locales start with v2.1.0; earlier trees had `en_GB` on every country queue. The baseline queues keep `en_GB` (line level) and `en_US` (header level), the Inbox `en_GB`.
 
 **Quality spot check.** **[3.0.0]** every queue has `quality_spot_check_percentage` 0.02 — 2 % of the documents a queue would automate go to review, Rossum's default for new queues. Up to v2.3.0 the Inbox, BE, PL, FR and both baseline queues shipped 0 (DE, IT, MX and RO already 0.02); Rossum no longer accepts values below 0.001, and a stored 0 takes effect as that minimum.
 
@@ -183,10 +183,11 @@ Only **some** fields populated from an e-invoice mapping carry `score_threshold:
 
 | Customer | Keep | Remove |
 |---|---|---|
-| No e-invoicing, one taxation model | the baseline queue for that model | the Inbox, all country queues, the other baseline queue, all e-invoicing hooks |
-| No e-invoicing, both taxation models | both baseline queues | the Inbox, all country queues, all e-invoicing hooks |
+| No e-invoicing, one taxation model | the baseline queue for that model | the Inbox, all e-invoicing country queues, the other baseline queue, all e-invoicing hooks; **[3.0.0]** the US queue unless the row below applies |
+| No e-invoicing, both taxation models | both baseline queues | the Inbox, all e-invoicing country queues, all e-invoicing hooks; **[3.0.0]** the US queue unless the row below applies |
 | E-invoicing in some of the shipped countries (BE/PL/FR/DE; + IT/MX on v2.1.0; + RO from v2.2.0) | the Inbox + the country queues they operate in | the country queues they do not, and each one's ingestion configuration |
 | E-invoicing in a country CIB does not ship | the Inbox + baseline queues | nothing — this is a build, not a prune: a new country queue, schema, ingestion configuration and routing rule are required |
+| **[3.0.0]** US documents with header-level taxation (combines with any row above) | `AP Documents - US` — it can stand in for the header-level template | nothing extra: the US queue has no ingestion configuration, routing rule or status sync |
 
 A customer who receives both e-invoices and PDFs for the same country normally runs both through that country's queue and needs no baseline queue at all.
 
@@ -221,7 +222,7 @@ What remains is a 1.x-shaped deployment — the two baseline queues carrying the
 
 | Object | Why |
 |---|---|
-| Engine `AP Documents - line level taxation` (56992) | Shared by six queues (eight on v2.1.0, nine from v2.2.0). `rossum_delete_queue` cascade-deletes an engine only when that queue is its **sole** reference, so it survives while any of them remain — and goes with the last one. Deleting the baseline line queue *and* every country queue takes the engine with them. **[3.0.0]** The same holds for `AP Documents - header level taxation` (56991), shared by the header-level template and the US queue. |
+| Engine `AP Documents - line level taxation` (56992) | Shared by six queues (eight on v2.1.0, nine from v2.2.0). `rossum_delete_queue` cascade-deletes an engine only when that queue is its **sole** reference, so it survives while any of them remain — and goes with the last one. Deleting the baseline line queue, the Inbox *and* every e-invoicing country queue takes the engine with them (**[3.0.0]** the US queue is not on it). **[3.0.0]** The same holds for `AP Documents - header level taxation` (56991), shared by the header-level template and the US queue. |
 | The 12 `Coupa Master Data Import` hooks (**[3.0.0]** 13, with `- Invoices`) | Feed every matching cascade on every queue. Dropping a country changes nothing about the master data. |
 | `MDH - Main (CIB)`, `- Payment Terms (CIB)`, `- Tax Codes (CIB)`, `- Coupa Invoice Check (CIB)` | Core matching. All are bound to every AP queue except `MDH - Tax Codes (CIB)`, which is bound to the line-level queue and the country queues only (**[3.0.0]** not to the US queue, which has no tax codes). |
 | The 5 `Export Pipeline` hooks, `Handle Coupa Responses`, both `Export Mapping` hooks | The export chain. |
@@ -263,7 +264,9 @@ All field IDs below are the `schema_id` values used in formulas, MDH mappings an
 **[3.0.0] schema differences at a glance** (line-level template; every AP schema got the same change):
 
 - **34 fields removed, 33 added** — the line-level template goes from 261 to 260 nodes, the header-level one from 231 to 228 (33 removed, 30 added: it never had `item_description_calculated` or `item_order_requestor_match`, and gets neither `line_taxes_rounded_total` nor the tax-code rates; it also loses `tax_rate_calculated`). The Inbox schema is unchanged.
-- **Removed — written or computed, never read:** the PO-line matches `item_po_line_total_match`, `item_po_line_price_match`, `item_po_line_quantity_match`, `item_po_line_description_match`, `item_po_line_supplier_display_name_match`, `item_order_header_ship_to_addr_match`, and on the header `po_line_total_match`, `po_line_price_match`, `po_line_quantity_match`, `po_line_supplier_display_name_match` (`po_line_description_match` stays); `item_po_line_split_billing_match`, `item_order_requestor_match`, `line_level_taxation`; `sender_country_code_match`, `sender_display_name_match`, `sender_number_match`; the formulas `item_order_item_number_export`, `order_item_number_export`, `item_description_calculated`, `item_po_closed`, `epd_amount`; `item_net_total_coupa` and `quantity_header_calculated`, absorbed into their only readers; `rossum_tag`; and every tag field — `enforced_draft_tag`, `inv_total_issue_tag`, `charges_tag`, `epd_tag`, `inactive_po_line_tag`, `item_inactive_po_line_tag`, `recipient_mismatch_tag`, `supplier_mismatch_tag`, `item_recipient_mismatch_tag`, `item_supplier_mismatch_tag`. Rows for them below say so.
+- **Removed — written or computed, never read:** the PO-line matches `item_po_line_total_match`, `item_po_line_price_match`, `item_po_line_quantity_match`, `item_po_line_description_match`, `item_po_line_supplier_display_name_match`, `item_order_header_ship_to_addr_match`, and on the header `po_line_total_match`, `po_line_price_match`, `po_line_quantity_match`, `po_line_supplier_display_name_match` (`po_line_description_match` stays); `item_po_line_split_billing_match`, `item_order_requestor_match`, `line_level_taxation`; `sender_country_code_match`, `sender_display_name_match`, `sender_number_match`; the formulas `item_order_item_number_export`, `order_item_number_export`, `item_description_calculated`, `item_po_closed`, `epd_amount`; and every tag field — `enforced_draft_tag`, `inv_total_issue_tag`, `charges_tag`, `epd_tag`, `inactive_po_line_tag`, `item_inactive_po_line_tag`, `recipient_mismatch_tag`, `supplier_mismatch_tag`, `item_recipient_mismatch_tag`, `item_supplier_mismatch_tag` (the line tags fed only the header ones; up to v2.3.0 `sf_submit_for_approval` named three of them in commented-out code only). Rows for them below say so.
+- **Removed — absorbed into their only reader:** `item_net_total_coupa` (into `coupa_total_calculated`, 6.2) and `quantity_header_calculated` (into `quantity_export`).
+- **Removed — no longer sent to Coupa:** `rossum_tag`, up to v2.3.0 the `rossum_submit` / `rossum_draft` tag in `taggings` (7.3, 11). A Coupa view or approval rule that filters on those tags breaks; use the invoice status or `doc_intel_automated`.
 - **Added:** the credit-note link — 23 nodes in `credit_note_section` and 7 line-item columns (3.7, 13) — plus `tax_code_rate_match` / `item_tax_code_rate_match` (3.8) and `line_taxes_rounded_total` (6.2).
 - **Labels follow Coupa's invoice screens; no `schema_id` changed.** For example `recipient_match` *Customer Match* → *Chart of Accounts*, `sender_match` *Supplier Match* → *Supplier*, `amount_total` *Total Amount* → *Gross Total*, `amount_total_base` *Total Without Tax* → *Net Total*, `amount_total_tax` *Tax Amount* → *Total Tax*, `order_item_match` / `item_order_item_match` *PO Line Match* → *PO Line*, `contract_match` *Contract Match* → *Contract*, `sender_name_export` / `recipient_name_export` *Supplier (export)* / *Customer (export)* → *Supplier (final)* / *Chart of Accounts (final)*. Values derived for the export are "(final)", user overrides "(manual)". Section labels too: `customer_section` is *Chart of Accounts & Bill-To*, `amounts_section` *Totals & Taxes*, `validation_tags` *Validation*. Search by `schema_id`, never by label.
 - **Hidden now:** `sender_name_export`, `recipient_name_export` and `payment_terms_code_export` (shown by rules only when they differ from the match, see 6.5), `coupa_total_calculated` (shown by `Coupa Total Mismatch` when it fires), the exported prices and quantities (`item_price_export`, `item_quantity_export`; on the line-level schemas also `price_export`, `quantity_export` and `amount_total_base_calculated`, already hidden on the header-level one), `po_line_status_match` / `po_line_currency_match` and their line twins (the *PO Line* label shows them), and the contract's supplier, customer and status (the *Contract* label shows them).
@@ -412,7 +415,7 @@ This is the v2.3.0 form. **Before v2.3.0** the contract branch was a nested `if 
 
 7. Fuzzy match on name + address fields (compound query)
 
-No query matches on `display-name`; up to v2.3.0 it was only projected into `sender_display_name_match`, **[3.0.0]** only into the label.
+No query matches on `display-name`; up to v2.3.0 it was projected into `sender_display_name_match` and the `sender_match` label, **[3.0.0]** only into the label.
 
 **Header-level taxation**: no difference. Both header schemas carry `sender_search`, and the header queue runs the same 7-query cascade, including the manual search and the `_supplier_memorization` query.
 
@@ -486,9 +489,9 @@ charges = field.charges_net_amount_total_calculated
 total = total_amount + charges + taxes
 ```
 
-**[3.0.0]** each line's net is computed in place from the exported price and quantity and rounded the way Coupa rounds it, so `item_net_total_coupa` is gone; empty inputs count as 0 instead of failing:
+**[3.0.0]** each line's net is computed in place from the exported price and quantity and rounded the way Coupa rounds it, so `item_net_total_coupa` is gone. Empty inputs no longer fail: an empty price counts as 0 (the line adds nothing), an empty quantity as 1. The product carries the line's sign, which sits on the quantity for a `quantity` or `other` credit (the price is unsigned) and on the price for a `price` credit (3.13):
 ```python
-def net_total(price, quantity):   # quantity x price; the price carries the line's sign
+def net_total(price, quantity):   # quantity x price, as Coupa computes a line's amount
     return 0 if is_empty(price) else r2(default_to(quantity, 1) * price)
 
 if field.line_items_present == 'false':
@@ -686,7 +689,7 @@ Each line item has these fields (showing key ones):
 
 **Removed in 2.0** — the Request Processor supersedes them: `api1_status`, `api{1,2,3,4}_response_body`, `api{2,3,4}_url`, `api{2,4}_gate`, `oauth_url`, `create_draft_url`. Rows for them below are **[1.x] only**.
 
-**Removed in 3.0.0** — nothing read them: `rossum_tag`, `enforced_draft_tag`, `line_level_taxation`, `quantity_header_calculated` (`quantity_export` is 1 itself), `recipient_mismatch_tag`, `supplier_mismatch_tag`, `inactive_po_line_tag`, `inv_total_issue_tag`, `charges_tag`. Rows for them below are **up to v2.3.0**. A customisation that read a tag field must use the rule or the fields it was computed from.
+**Removed in 3.0.0** — nothing read them: `enforced_draft_tag`, `line_level_taxation`, `recipient_mismatch_tag`, `supplier_mismatch_tag`, `inactive_po_line_tag`, `inv_total_issue_tag`, `charges_tag`. Absorbed into its only reader: `quantity_header_calculated` (`quantity_export` is 1 itself). No longer sent: `rossum_tag`, which up to v2.3.0 went to Coupa as the `rossum_submit` / `rossum_draft` tag (7.3) — Coupa views or approval rules filtering on those tags must use the invoice status instead. Rows for them below are **up to v2.3.0**. A customisation that read a tag field must use the rule or the fields it was computed from.
 
 
 | Field ID | Type | Source | Purpose |
@@ -1129,7 +1132,7 @@ The catalogue below is taken from the release rule objects. Names drop the ` (CI
 | `Line Total Not Equal to Quantity x Unit Price` | warning | yes | `round(item_total_base, 2) != round(item_quantity * item_amount_base, 2)`. **[3.0.0]** on credit notes compared with `abs()` — the minus may be printed on the total, the price or the quantity only |
 | `Negative Amount - Not Credit Note` | warning | yes | not a credit note and `coupa_total_calculated < 0` |
 | `Payment Terms Mismatch` | warning | yes | `int(sender_payment_days_match) != int(payment_terms_days_match)` |
-| `PO Not Found in Coupa` | warning | yes | `order_id_calculated` set and `order_header_match` empty. **[3.0.0]** the message is on `order_id` (was the hidden `order_id_calculated`) |
+| `PO Not Found in Coupa` | warning | yes | `order_id_calculated` set and `order_header_match` empty. **[3.0.0]** the message is on `order_id` (was `order_id_calculated`, hidden on the header-level queue) |
 | `PO Not Found in Coupa (Line Items)` | warning | yes | the same per line. **[3.0.0]** on `item_order_id` (was the hidden `item_order_id_calculated`, so a document with the PO on its lines only never told the user) |
 | `PO is Closed` | error | **no** | `order_header_status_match != 'issued'`, on `order_item_match` |
 | `PO is Closed (Line Items)` | error | **no** | `item_order_header_status_match != 'issued'` |
@@ -1206,14 +1209,14 @@ All bound to every AP queue. Fourteen concern credit notes and fire only when `d
 | Rule | Severity | Blocker | Fires when |
 |---|---|---|---|
 | `Original Invoice Not Matched` | warning | yes | no `original_invoice_match` |
-| `Original Invoice Number Differs` | info | no | the printed `original_document_id` differs (case- and space-insensitive) from the matched number; the matched one is sent |
+| `Original Invoice Number Differs` | info | no | the printed `original_document_id` differs (case-insensitive, ignoring leading and trailing spaces) from the matched number; the matched one is sent |
 | `Original Invoice Date Differs` | info | no | `original_date_issue_text` differs from the matched date; the matched one is sent |
 | `Original Invoice Supplier Differs` | warning | yes | the original's supplier is not `sender_export` — a credit note links only to an invoice of the same supplier |
 | `Credit Note Exceeds Original Invoice` | warning | yes | `abs(amount_total) > abs(original_invoice_total_match)` |
 | `Credit Note PO Differs From Original` | warning | yes | `cn_po_number` is not among `original_invoice_po_numbers` |
 | `Credit Note Without PO, Original PO-Backed` | warning | yes | the original has PO numbers, the credit note none |
 | `Credit Note Without Lines, Original With Several` | warning | yes | no line items and `original_invoice_line_count_match > 1` — only one original line is credited |
-| `Original Line Missing (Line Items)` | warning | yes | PO-backed original and a line with no `item_po_line_number_match` or no `item_original_line_match`; the credit note is then not submitted |
+| `Original Line Missing (Line Items)` | warning | yes | PO-backed original and a line with no `item_po_line_number_match` or no `item_original_line_match`. Only a missing `item_original_line_match` keeps the credit note a draft (`sf_submit_for_approval`); a line with an original line but no PO-line match is still submitted |
 | `Original Line On Another PO Line (Line Items)` | error | yes | `item_original_line_po_line_match` is not this line's `PO/line` — Coupa would refuse the credit note |
 | `Original Line On Another PO Line (No Line Items)` | error | yes | the same for `original_line_match` against `order_id_calculated` / `po_line_number_match` |
 | `Credit Note Total Sign` | error | yes | `coupa_total_calculated` has the wrong sign for `credit_notes_amounts` — the lines charged back outweigh the credits |
@@ -1348,7 +1351,7 @@ The Jinja template produces Coupa invoice JSON. Key structure (up to v2.3.0; **[
 - `buyer-tax-registration: {"number": …}` from `recipient_tax_registration_match`, when set.
 - `original-invoice-number` / `original-invoice-date` send the matched original's values (`original_document_id_export`, `original_date_issue_export`).
 - Each line, and the fallback line of a document without line items, sends `adjustment-type` (`item_credit_type` / `credit_type`) when set, and `contract: {"id": …}` when the document is contract-backed — so Coupa defaults the line coding from the contract. The header still sends the contract too.
-- Line-level mapping only: a tax line with a tax code sends the code's own percentage as `rate` (`item_tax_code_rate_match | default(item_rate_calculated)`; header fallback line `tax_code_rate_match`); a line without a code sends `item_rate_calculated` as before. Coupa keeps no rate when none is sent, and a VAT code refuses any other rate.
+- Line-level mapping only: a tax line with a tax code sends the code's own percentage as `rate` (`item.item_tax_code_rate_match | default(item.item_rate_calculated, true)`; the fallback line of a document without line items `field.tax_code_rate_match | default(field.tax_rate_calculated, true)`). The `true` matters: without it Jinja's `default` replaces only an undefined value, so an empty rate match would send `"rate": ""`. A line without a code sends `item_rate_calculated` (the fallback line `tax_rate_calculated`) as before. Coupa keeps no rate when none is sent, and a VAT code refuses any other rate.
 
 ### 7.4 Header Level Template Differences
 
@@ -1477,7 +1480,7 @@ Field counts are top-level `fields` entries; the two repeating groups (`line_ite
 
 **[2.1.0] What the two national formats need you to know:**
 
-- **FatturaPA** — only `FatturaElettronicaBody[1]` is read, so a batch file with several invoice bodies yields one annotation for the first. `TD04`/`TD08` map to `credit_note`. The line PO number and PO line number come from `DatiGenerali/DatiOrdineAcquisto`, looked up by `RiferimentoNumeroLinea = NumeroLinea` with **one selector per line number, 1–100** (**[3.0.0]** 1–500), plus a fallback when the file has a single order reference without line references. **[3.0.0]** the reference without line numbers, which FatturaPA applies to every line no other reference names, is used for those lines also next to line-level references; up to v2.3.0 it was used only when it was the document's only reference, so such lines got no PO and fell back to the header PO — the first reference, a wrong PO and no PO-line match. Several references without line numbers are still ambiguous: every line gets the first. `split_payment_mechanism` is `t` when any `DatiRiepilogo` has `EsigibilitaIVA = 'S'`. `item_tax` is computed as `round(PrezzoTotale * AliquotaIVA) div 100` because FatturaPA states VAT per summary, not per line. *Natura* codes drive `item_tax_exempt` (N3*, N4), `item_tax_reverse_charge` (N6*), `item_tax_out_of_scope` (N1, N2*) and a `code - text` `item_tax_description`. The *cassa previdenziale* (`DatiCassaPrevidenziale`, amount > 0) becomes a charge line of type `InvoiceShippingCharge`.
+- **FatturaPA** — only `FatturaElettronicaBody[1]` is read, so a batch file with several invoice bodies yields one annotation for the first. `TD04`/`TD08` map to `credit_note`. The line PO number and PO line number come from `DatiGenerali/DatiOrdineAcquisto`, looked up by `RiferimentoNumeroLinea = NumeroLinea` with **one selector per line number, 1–100** (**[3.0.0]** 1–500), plus a fallback when the file has a single order reference without line references. **[3.0.0]** the reference without line numbers, which FatturaPA applies to every line no other reference names, is used for those lines also next to line-level references; up to v2.3.0 it was used only when it was the document's only reference, so such lines got no PO and fell back to the header PO — the first reference, a wrong PO and no PO-line match. With several references without line numbers the fallback matches none, so the lines no line-level reference names get no line PO from the file and fall back to the header PO, the document's first `DatiOrdineAcquisto`. `split_payment_mechanism` is `t` when any `DatiRiepilogo` has `EsigibilitaIVA = 'S'`. `item_tax` is computed as `round(PrezzoTotale * AliquotaIVA) div 100` because FatturaPA states VAT per summary, not per line. *Natura* codes drive `item_tax_exempt` (N3*, N4), `item_tax_reverse_charge` (N6*), `item_tax_out_of_scope` (N1, N2*) and a `code - text` `item_tax_description`. The *cassa previdenziale* (`DatiCassaPrevidenziale`, amount > 0) becomes a charge line of type `InvoiceShippingCharge`.
 - **CFDI 4.0** — the namespace test excludes CFDI 3.3, and the `TipoDeComprobante` test excludes payment (`P`), transfer (`T`) and payroll (`N`) receipts; all of them stay in the Inbox unmapped. `document_id` is the SAT stamp UUID (`TimbreFiscalDigital/@UUID`), not series + folio. `document_type` is `credit_note` for type `E` or a `CfdiRelacionados/@TipoRelacion` of `01`/`03`, built as an intermediate `x`/`xc` string that a `mapping` translates. Addresses are postal codes (`LugarExpedicion`, `DomicilioFiscalReceptor`). `recipient_tax_id` skips the generic foreign RFC `XEXX010101000` and falls back to `NumRegIdTrib`. `@Descuento` becomes one negated `InvoiceMiscCharge` charge line with tax 0; **[3.0.0]** `amount_total_base` is therefore `SubTotal − Descuento` (up to v2.3.0 `SubTotal`, which is before the discount, so a CFDI with a discount got `Total Amount Not Equal to Without Tax + Tax`). `amount_total_tax` is `TotalImpuestosTrasladados` only — withholdings are not mapped. **There is no header `order_id`**: line PO numbers come only from a trading-partner addenda (`Addenda/AddendaLineas/AddendaLinea[@NoIdentificacion = Concepto/@NoIdentificacion]`, attributes `NumeroDeDocumentoDeLaOrdenDeCompra` / `NumeroLineaOrden`), one selector per line position 1–100. An invoice without that addenda reaches the MX queue with no PO number.
 - **[2.3.0] CFDI `credit_reason`**: `TipoRelacion` `03` (*devolución*) → "Credit note for returned goods", `01` → "Credit note for related documents". v2.1.0–v2.2.x had the two codes swapped, and labelled the second one "discounts/rebates/bonuses".
 - **[2.2.0] RO-CIUS** — UBL with Romanian specifics. `notes_manual` is composed in Romanian from the `InvoiceTypeCode` (380 *Factura*, 381 *Nota de creditare*, 383, 384, 386, 389, 751), the PO reference (`OrderReference/ID`, else `PaymentMeans/PaymentID`), the contract and tender references (`ContractDocumentReference`, `OriginatorDocumentReference`), the notes, the payment terms, the supplier contact and the payment means. The Belgian configuration builds `notes_manual` the same way in Dutch, French and German. Each line's `item_tax_description` joins `TaxExemptionReason` with a Romanian text per VAT category (`AE`, `E`, `Z`, `G`, `O`, `K`, `L`, `M`). `order_id` also falls back to `PaymentMeans/PaymentID`, `invoice_rounding_amount` is set only when `PayableRoundingAmount` is non-zero, and the tax ids are stripped of spaces. Unlike BE, it does not map `type_of_receipt`.
@@ -1682,7 +1685,7 @@ This generalizes to every settings-driven memorization collection in the CIB sha
 
 ### 9.2 ShowHide Fields
 
-Field visibility is driven by **two native Rules, not hooks** — in both baselines:
+Field visibility is driven by **native Rules, not hooks**. Up to v2.3.0 these are the only two, in both baselines; **[3.0.0]** seven more follow below:
 
 | Rule | Scope | Controls |
 |---|---|---|
@@ -1691,7 +1694,7 @@ Field visibility is driven by **two native Rules, not hooks** — in both baseli
 
 When the `line_items` multivalue is empty, the header-level PO line match (and, on a line-level queue, the header tax code match) is shown; when line items are present those fields are hidden, because matching happens per line item instead. **[3.0.0]** the PO line match only on a PO-backed document.
 
-**[3.0.0]** more fields are hidden by default and shown by a rule when they matter (all on every AP queue, see 6.5):
+**[3.0.0]** more fields are hidden by default and shown by a rule when they matter (on every AP queue unless noted; see 6.1, 6.2 and 6.5):
 
 | Rule | Shows |
 |---|---|
@@ -1773,7 +1776,7 @@ Tags are Coupa-side labels attached to invoices. **Only two reach Coupa** up to 
 | Price | `item_amount_base_calculated` (unit price) | `item_total_base_calculated` (total) |
 | UOM | PO line UOM or `"EA"` | PO line UOM or `"EA"` |
 
-**Header level taxation additional handling** (up to v2.3.0): For `OrderAmountLine`, `item_net_total_coupa` = price only (no quantity multiplication). **[3.0.0]** `item_net_total_coupa` is gone; `coupa_total_calculated` computes each line as `r2(quantity_export × price_export)`, with an empty quantity counting as 1 — the same result for an amount line.
+**Header level taxation additional handling** (up to v2.3.0): For `OrderAmountLine`, `item_net_total_coupa` = price only (no quantity multiplication). **[3.0.0]** `item_net_total_coupa` is gone; `coupa_total_calculated` computes each line as `r2(item_quantity_export × item_price_export)`, with an empty quantity counting as 1 — the same result for an amount line, whose quantity is not sent and whose price is the line total. The header fields `quantity_export` / `price_export` are used only for a document without line items (`line_items_present == 'false'`).
 
 **[3.0.0] Credit-note lines** linked to an original line take the original's line type and UOM (and description) before the PO line's, because Coupa links a credit line by description, PO line and unit of measure; the price and quantity sent depend on `item_credit_type` (3.13).
 
@@ -1814,7 +1817,7 @@ Up to v2.3.0:
 1. **Data.** The job `Coupa Master Data Import - Invoices (CIB)` replicates Coupa's invoices with their lines into `invoices_test` every 15 minutes (4.1). Until its first full load finishes — about an hour — nothing can be matched.
 2. **Original invoice.** `MDH - Main` config 11 matches `original_invoice_match` on credit notes only: on the credit note's PO first, then the same supplier and chart of accounts, by number + date, number + total, number, total; failing that it lists the PO's or the supplier's newest invoices to pick from (5.2). `Credit Note Fields (CIB)` shows the field.
 3. **Original lines.** Config 12 matches each line's `item_original_line_match` on the same PO line (price, then description, then a pick list); config 13 the one line of a credit note without line items (`original_line_match`).
-4. **Export.** `original-invoice-number` / `original-invoice-date` take the matched original's values; a linked line takes the original's description, UOM and type, and each line is sent as a **quantity credit** (−quantity at the original price), a **price credit** (the original quantity at −price) or **`other`** (no original line, or a line charged back), with `adjustment-type` (`item_credit_type`; `credit_type` without line items). The gross total goes out with the credit note's sign (`amount_total_export`). `is-credit-note` is still sent; `document-type` is not.
+4. **Export.** `original-invoice-number` / `original-invoice-date` take the matched original's values; a linked line takes the original's description, UOM and type, and each line is sent as a **quantity credit** (−quantity at the original price), a **price credit** (the line's own quantity at −price; without line items the original line's quantity at the credited net per original unit) or **`other`** (no original line, or a line charged back), with `adjustment-type` (`item_credit_type`; `credit_type` without line items). The gross total goes out with the credit note's sign (`amount_total_export`). `is-credit-note` is still sent; `document-type` is not.
 5. **Submission.** A credit note is submitted under the invoice conditions once the original is matched and, for a PO-backed original, every line has its original line (3.14). Pairing stays optional: without it the credit note is exported as a draft.
 6. **Validation.** The 14 credit-note rules in 6.5 — three of them errors, because Coupa would refuse the credit note: `Credit Note Total Sign` and the two `Original Line On Another PO Line` rules.
 
@@ -2095,7 +2098,7 @@ The IDs below are **source-org IDs** of the release; a deployed organisation get
 | 1309899 | Coupa E-Invoicing Status Sync - Inbox (CIB) | function | annotation_status.changed | E-invoicing Inbox |
 | 1157629 | Get Barcodes - KSeF PL (CIB) | function | init | AP Documents - PL |
 
-"all AP" = every AP queue — the baseline line-level and header-level queues plus BE / PL / FR / DE (six), **[2.1.0]** IT / MX (eight), **[2.2.0]** RO (nine) and **[3.0.0]** US (ten) — never the Inbox. No release from v2.1.0 to v2.3.0 adds a hook: the 33 hooks are the same objects, with IT, MX and RO added to their `queues`. **[3.0.0]** adds one, the unbound Invoices import, and binds the US queue to the 24 hooks of the header-level queue. It also replaces the code of the five `Export Pipeline` hooks (7.1) and the three memorization hooks (9.1) with the current Store-template code, and rewrites `Handle Coupa Responses (CIB)` (7.6). The three imports with no queue binding write only to Data Storage; that is not a fault.
+"all AP" = every AP queue — the baseline line-level and header-level queues plus BE / PL / FR / DE (six), **[2.1.0]** IT / MX (eight), **[2.2.0]** RO (nine) and **[3.0.0]** US (ten) — never the Inbox. No release from v2.1.0 to v2.3.0 adds a hook: the 33 hooks are the same objects, with IT, MX and RO added to their `queues`. **[3.0.0]** adds one, the unbound Invoices import, and binds the US queue to the 24 hooks of the header-level queue. It also replaces the code of the five `Export Pipeline` hooks (7.1) and the three memorization hooks (9.1) with the current Store-template code, and rewrites `Handle Coupa Responses (CIB)` (7.6). The three imports (**[3.0.0]** four, with `- Invoices`) with no queue binding write only to Data Storage; that is not a fault.
 
 **Note the misspelling** in `Export Mapping - LIne Level Taxation (CIB)` — it is in the shipped object name, so match on it when searching.
 
