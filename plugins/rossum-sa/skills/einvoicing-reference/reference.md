@@ -40,7 +40,7 @@ All IDs, hostnames and values in examples are placeholders.
 
 Decision questions:
 
-1. **Does Rossum receive from an e-invoicing network?** Via B2Brouter → the extension. Via Sproom → §12. Via Coupa (CIB 2.0) → `coupa-baseline-reference` §8.
+1. **Does Rossum receive from an e-invoicing network?** Via B2Brouter → the extension. Via Sproom → §12. Via Coupa (CIB 2.0 and later) → `coupa-baseline-reference` §8.
 2. **Is EN 16931 validation required?** Only the B2Brouter extension validates. It also validates e-invoices that arrive by **email or API upload** — no network registration needed, but a B2Brouter account to import them into is (`b2b_router_account_id_upload`) [source].
 3. **Does an upstream system supply the PDF and attachments with roles?** → hosted upload import.
 4. **Otherwise** → plain SFI.
@@ -482,7 +482,7 @@ A B2Brouter `422` at stage `upload` (e.g. "Contact: Tax Identifier Number … is
 
 ## 11. Hosted e-invoice upload import
 
-A Rossum-hosted webhook that imports e-invoices **uploaded by another system**, using the SFI configuration model. Coupa uses it to hand e-invoices to Rossum (CIB 2.0, see `coupa-baseline-reference` §8); network pollers such as the Sproom function (§12) use it too [source, live].
+A Rossum-hosted webhook that imports e-invoices **uploaded by another system**, using the SFI configuration model. Coupa uses it to hand e-invoices to Rossum (CIB 2.0 and later, see `coupa-baseline-reference` §8); network pollers such as the Sproom function (§12) use it too [source, live].
 
 ### 11.1 Setup
 

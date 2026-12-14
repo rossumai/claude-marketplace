@@ -27,7 +27,7 @@ See [reference.md](reference.md). Consult it when:
 Cross-references:
 
 - `sfi-reference` — selector syntax and plain Structured Formats Import (also for structured files that are not e-invoices).
-- `coupa-baseline-reference` §8 — CIB 2.0, where Coupa (not Rossum) receives e-invoices and uploads them.
+- `coupa-baseline-reference` §8 — CIB 2.0 and later, where Coupa (not Rossum) receives e-invoices and uploads them.
 - `b2brouter-reconciliation` — prove every e-invoice B2Brouter received landed in Rossum; also its TLS-interception notes for calling B2Brouter from a corporate network.
 - `txscript-reference` — formula fields (the validation-message recipe uses one).
 - `rossum-reference` — hooks, sideloads, job hooks and their run logs.

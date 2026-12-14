@@ -638,6 +638,8 @@ Stock Coupa Integration Baseline hooks â€” imports, memorization, and friends â€
 
 Read `.py` only when you have a specific reason to believe the code itself is non-stock (it was customized, or `settings` genuinely cannot explain the observed behavior).
 
+"Stock" depends on the release. CIB 3.0.0 replaced the code of the five `Export Pipeline` hooks and the three memorization hooks, and it rewrote `Handle Coupa Responses (CIB)`. So diff a hook's `.py` against the release tag the org was deployed from. A diff against another release shows release changes, not customisation.
+
 ```bash
 jq '.settings' "<org>/<env>/hooks/<HookName>_[<id>].json"
 ```

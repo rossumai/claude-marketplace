@@ -1093,7 +1093,7 @@ Both endpoints receive POST requests with JSON annotation data matching the queu
 
 ### Job Extension
 
-A `job` hook runs long background work — master-data imports such as the Coupa (CIB 2.0) and
+A `job` hook runs long background work — master-data imports such as the Coupa (CIB 2.0 and later) and
 NetSuite REST imports — instead of answering an event synchronously.
 
 - **Created from a Store template**, which sets (and, being private, hides) how the job runs.
@@ -1152,7 +1152,7 @@ serverless functions accept them:
 
 | `config` attribute | Default | Range | Notes |
 |---|---|---|---|
-| `timeout_s` | 30 | 0–60 by default | Non-interactive calls only; an interactive call is always forced to 30 s. The 60 s cap is the organization group's `maximum_hook_timeout`. Only Rossum can raise it, up to **360 s** — the standard maximum (CIB 2.0 needs exactly that; see `coupa-baseline-reference`). Rossum product can grant more as an exception, but it is discouraged: design for ≤ 360 s, and use an asynchronous webhook or a job for longer work. Above the cap the API returns `400 Ensure this value is less than or equal to 60` |
+| `timeout_s` | 30 | 0–60 by default | Non-interactive calls only; an interactive call is always forced to 30 s. The 60 s cap is the organization group's `maximum_hook_timeout`. Only Rossum can raise it, up to **360 s** — the standard maximum (CIB 2.0 and later need exactly that; see `coupa-baseline-reference`). Rossum product can grant more as an exception, but it is discouraged: design for ≤ 360 s, and use an asynchronous webhook or a job for longer work. Above the cap the API returns `400 Ensure this value is less than or equal to 60` |
 | `retry_count` | 4 | 0–4 | Retries **after** the first attempt, so the default is 5 attempts in total. Non-interactive calls only |
 | `retry_on_any_non_2xx` | `false` | bool | Webhooks only. With `false`, only `408, 429, 500, 502, 503, 504` are retried |
 | `retry_after_polling_failure` | `true` | bool | Asynchronous webhooks only: retry the original call when polling fails |

@@ -115,6 +115,9 @@ Coupa will configure regular automated replication of master data to Coupa's Mas
 reason — e.g. "Users (required for Requester Resolution)", "Invoices including their approval and
 payment status (required for Supplier Statement Reconciliation)". When Coupa is the only source, end
 with: "Coupa is the only master data source; no other system will be integrated."
+On CIB 3.0.0 and later the baseline also imports Coupa invoices, so that a credit note can be linked
+to its original invoice (see *Credit Notes Handling*). When that linking is sold, add "Invoices
+(required for linking credit notes to their original invoice)" in the same pattern.
 
 ### Chart of Accounts (Account Types) Matching
 
@@ -180,6 +183,11 @@ Coupa will configure the capture and mapping of new custom fields beyond the sta
 Coupa will configure the AP workflow to detect credit notes and apply appropriate business logic to handle them separately from standard invoices.
 
 *Note:* may add "…including capture of the original invoice number and original invoice date, which will be exported to Coupa."
+On CIB 3.0.0 and later the baseline goes further: it matches a credit note to its original Coupa
+invoice, and each credit line to the original line, and it exports the matched original's number and
+date (`coupa-baseline-reference` §13). The approved wording above covers only the
+capture. If the SoW sells the linking, list the clause in the Open decisions report, because the
+approved library has no wording for it yet. Do not write new clause text.
 
 ### Data Export to Coupa
 
