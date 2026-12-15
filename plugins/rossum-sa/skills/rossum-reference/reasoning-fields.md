@@ -90,7 +90,7 @@ and validate its output with a rule where possible.
   companion — no engine prediction competing.
 - `prompt` / `context` are rejected on any other `ui_configuration.type`. Changing a field away from
   `reasoning` means removing both keys in the same PATCH (see the schema pitfalls in
-  [reference.md](reference.md)).
+  [schemas.md](schemas.md#post-schemasvalidate-returns-http-200-for-an-invalid-schema)).
 
 ## Output types and where the value is stored
 
@@ -132,8 +132,8 @@ written to a schema field — by a formula or a hook — and that field named in
 hook / formula  ──writes──>  schema field  ──named in──>  reasoning field's context
 ```
 
-For raw page text, fetch `GET /annotations/{id}/page_data?granularity=texts` (see Page data in
-[reference.md](reference.md)) and write it to a `string` field with `ui_configuration.type: "data"`
+For raw page text, fetch `GET /annotations/{id}/page_data?granularity=texts` (see
+[Page data](annotations.md#page-data-ocr-text-and-spatial-data)) and write it to a `string` field with `ui_configuration.type: "data"`
 — the `capture-page-text-to-field` part does this. A hook on `annotation_content.initialize`
 writing the context field is picked up **in the same run**; no second pass is needed and the
 source need not be a formula *(verified with a unique sentinel, repeated with a second one)*.

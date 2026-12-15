@@ -6,9 +6,15 @@ user-invocable: false
 
 # Rossum.ai Platform Reference
 
-This skill provides comprehensive reference documentation for the Rossum.ai document automation platform. For complete details, see [reference.md](reference.md).
+This skill provides comprehensive reference documentation for the Rossum.ai document automation platform. Start at [reference.md](reference.md) — the index, the platform overview, API conventions and the smaller entities. The large topics live in sibling files:
 
-Reasoning fields (AI-computed schema fields: prompt, context, output types, the three answer-reuse mechanisms, correction memory, limits, errors, testing) are in [reasoning-fields.md](reasoning-fields.md).
+| File | Covers |
+|---|---|
+| [schemas.md](schemas.md) | Schema entity, content structure, datapoint types and configuration, update behaviour, copy-ready field templates |
+| [annotations.md](annotations.md) | Documents, annotations (lifecycle, content, search, sideloading), pages and `page_data`, uploads |
+| [hooks.md](hooks.md) | Hook object, webhook / serverless / connector / job extensions, Store templates, timeouts and retries, events, hook logs, Document Splitting and other Store extensions |
+| [engines.md](engines.md) | Custom extraction engines (`/v1/engines`, binding rules, converting / reverting a queue) and legacy dedicated engines |
+| [reasoning-fields.md](reasoning-fields.md) | Reasoning fields: prompt, context, output types, the three answer-reuse mechanisms, correction memory, limits, errors, testing |
 
 Which Rossum API operations the `rossum-api` MCP server wraps is tracked in [api-coverage.md](api-coverage.md) (auto-generated). Read (GET) operations without a dedicated tool are still reachable through the generic `rossum_get` tool (shown as ✅ via rossum_get); ⬜ pending = an uncovered write with no MCP tool yet.
 
