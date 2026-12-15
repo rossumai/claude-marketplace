@@ -233,15 +233,11 @@ vendor:
   learn. Memory is **shared by every queue using the same dataset**.
 - **Add the block before documents are processed** — a value can only be learned on a document that
   was evaluated with it.
-- Queue setting **`settings.memory_learning_mode`** (in the queue's `settings` object — seen as
-  `"automatic"` in an exported production-like config *(verified)*): `automatic` (default) learns on
-  confirm; `manual` stops that, and a rule with a *learn memory* action can learn on confirm or
-  after export instead *(guide)*. **That rule action is not in the public API spec** (Dec 2026: the
-  rule action types are `show_message`, `add_automation_blocker`, `change_status`, `change_queue`,
-  `add_label`, `remove_label`, `show_field`, `hide_field`, `add_validation_source`, `send_email`,
-  `custom`, `exclude_from_training`) — confirm with Rossum before designing around it.
-- `memory`, `index_formula` and `memory_learning_mode` are **not in the public API spec** either —
-  consistent with the feature being flagged (as of 2026-12-15); they do appear in exported org configurations.
+- Queue setting **`settings.memory_learning_mode`** *(verified in exported config)*: `automatic`
+  (default) learns on confirm; `manual` stops that, and a rule with the *learn memory* action can
+  learn on confirm or after export instead *(guide)*.
+- `memory`, `index_formula` and `memory_learning_mode` are **not in the public API docs** — look
+  for them in exported org configurations instead.
 - **The `memory` block is not reasoning-only.** The same shape sits on `enum` fields with
   `ui_configuration.type: "lookup"` (a datapoint type the API spec lists alongside `reasoning`,
   configured with a `matching` block) *(verified in an exported config)*. Observed keys are built
