@@ -179,7 +179,7 @@ When `rossum-sa` is enabled, Claude automatically gets domain knowledge for:
 - **Workday Integration** — the Rossum-hosted SOAP connector: export/import hook wiring, the mapping DSL (`@{…}`, `$IF_SCHEMA_ID$`, `$FOR_EACH_SCHEMA_ID$`, `$DATAPOINT_MAPPING$`, `$FETCH_DOCUMENT_CONTENT$`), goods-vs-service line projection, master-data sync into MDH datasets
 - **NetSuite Integration** — the SOAP connector (`svc/netsuite-v3`: search/getAll imports, upsert + File Cabinet export) and the new REST import (SuiteQL job hooks, Store template 56) with its current gaps, dataset shapes, SOAP-to-REST migration and Oracle's SOAP removal timeline
 - **Export Pipeline (Request Processor)** — multi-stage API integration engine, SFTP export, auth, response handling
-- **Coupa Integration Baseline (CIB)** — both baselines: schema, MDH matching, export pipeline, business rules, e-invoicing queues and deployment scoping
+- **Coupa Integration Baseline (CIB)** — both baselines, through v3.0.0: schema, MDH matching, export pipeline, business rules, credit notes linked to their original invoice, e-invoicing queues and deployment scoping
 - **prd2 CLI** — deployment and management commands
 - **rdc CLI** — Rossum Deployment as Code, the newer prd2 alternative: points Claude at rdc's own `--help` and generated `CLAUDE.md`, plus the prd2 → rdc map, partial releases (`migrate --only @NAME`), per-env values and `--carry`; Claude picks rdc or prd2 from the project's root marker (`rdc.toml` vs `prd_config.yaml`)
 - **Structured Formats Import (SFI)** — XML/JSON import setup, XPath/JMESPath selectors, e-invoicing (ZUGFeRD, X-Rechnung)
