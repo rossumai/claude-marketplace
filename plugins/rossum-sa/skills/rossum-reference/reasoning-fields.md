@@ -49,8 +49,9 @@ and validate its output with a rule where possible.
   with no error anywhere *(verified, non-enabled sandbox)*. Confirm entitlement before designing
   around reasoning fields — "the PATCH worked" is not evidence.
 - **The `memory` block needs a separate feature, *memory fields*, which is behind a feature flag —
-  not generally released** (confirmed by Rossum product, Dec 2026). Rossum has to switch it on per
-  org; do not promise it in a SOW without that confirmation. Here the gate *is* enforced: without
+  not generally released** *(status as of 2026-12-15, confirmed by Rossum product — re-check, this
+  will change)*. While flagged, Rossum has to switch it on per org; do not promise it in a SOW
+  without that confirmation. Here the gate *is* enforced: without
   it the schema cannot be saved *(guide)*.
 - The model runs on AWS Bedrock in the region of the Rossum environment *(guide)* — relevant when a
   customer asks about data residency.
@@ -222,7 +223,7 @@ vendor:
 ```
 
 - Needs the *memory fields* org feature — **behind a feature flag, not generally released**
-  (Dec 2026); enforced — the schema will not save without it.
+  *(as of 2026-12-15 — re-check)*; enforced — the schema will not save without it.
 - Exactly one provider: `"type": "master_data_hub"` or a custom memory hook (`hook_interface`).
 - `index_formula` is a formula (max 2,000 characters) that builds the match key. **Empty key →
   nothing is matched or learned.**
@@ -238,7 +239,7 @@ vendor:
   `add_label`, `remove_label`, `show_field`, `hide_field`, `add_validation_source`, `send_email`,
   `custom`, `exclude_from_training`) — confirm with Rossum before designing around it.
 - `memory`, `index_formula` and `memory_learning_mode` are **not in the public API spec** either —
-  consistent with the feature being flagged; they do appear in exported org configurations.
+  consistent with the feature being flagged (as of 2026-12-15); they do appear in exported org configurations.
 - **The `memory` block is not reasoning-only.** The same shape sits on `enum` fields with
   `ui_configuration.type: "lookup"` (a datapoint type the API spec lists alongside `reasoning`,
   configured with a `matching` block) *(verified in an exported config)*. Observed keys are built
@@ -337,5 +338,5 @@ written value and its source field.
 - [ ] Number/date consumers read `normalized_value`
 - [ ] Tested on documents the queue has never seen, against expected values
 - [ ] Exact logic (maths, dates, counting) moved to formula fields
-- [ ] Memory decided: yes/no, match key, dataset name (separate dataset for test copies) — and the feature flag confirmed by Rossum for this org
+- [ ] Memory decided: yes/no, match key, dataset name (separate dataset for test copies) — and, while memory is flagged (it was on 2026-12-15), the flag confirmed by Rossum for this org
 - [ ] Users told that what they confirm affects later documents with the same inputs
