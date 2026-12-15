@@ -1777,141 +1777,24 @@ For the full reference — field/annotation access, helpers (`is_set`/`is_empty`
 
 ## Reasoning Fields
 
-Reasoning fields are "inline LLM fields" that generate predictions based on configured prompts.
+A reasoning field is an ordinary datapoint (`type` `string` / `number` / `date` / `enum`) marked by
+**`ui_configuration.type: "reasoning"`**, carrying `prompt` and `context`; an AI model computes its
+value from the fields named in `context` — never from the document itself. Feature-gated (formula +
+reasoning fields; the `memory` block also needs *memory fields*) and billed separately; the schema
+API does **not** enforce the reasoning gate.
 
-**They are not a schema `type`.** A reasoning field is an ordinary datapoint — usually
-`"type": "string"` — marked by **`ui_configuration.type: "reasoning"`** and carrying `prompt` and
-`context` properties. Sending `"type": "reasoning"` is rejected
-(`reasoning not among date,number,enum,string,button`), which reads like a typo but is really the
-wrong axis.
+Read **[reasoning-fields.md](reasoning-fields.md)** before designing, debugging or testing one. The
+traps it covers:
 
-**Key characteristics**:
-- Best for single-value, single-task extraction (e.g., extract country code from address)
-- Not suitable for tasks requiring high accuracy or reproducibility (use formula fields for math)
-- Can be overridden from UI unless edit option is disabled
-- Always validate outputs with business rules when possible
-
-### Availability — feature-gated and separately billed
-
-Reasoning fields require **Rossum-side organization enablement** and are **billed separately**.
-
-**The gate is not enforced by the schema API.** A schema PATCH adding a correctly-shaped reasoning
-field is accepted on an organization that cannot run one — verified on a non-enabled sandbox. So a
-misconfiguration presents as a field that simply never produces a value, with no error anywhere.
-Confirm entitlement before designing around reasoning fields; do not treat "the PATCH worked" as
-evidence the feature is available.
-
-### The two properties that matter
-
-`prompt` and `context` are properties of the schema **datapoint** itself. A real production field:
-
-```jsonc
-{
-  "category": "datapoint",
-  "id": "recipient_country_code",
-  "label": "Bill to Country Code",
-  "type": "string",                              // the DATA type — not "reasoning"
-  "ui_configuration": {
-    "type": "reasoning",                         // <- this is what makes it a reasoning field
-    "edit": "disabled"
-  },
-  "prompt": "Extract the 2-letter ISO 3166-1 alpha-2 country code from the bill-to address. Examples: Danmark→DK, Deutschland→DE… If no country is found, output empty string.",
-  "context": ["field.recipient_address"],
-  "disable_prediction": true,                    // conventional: no engine prediction competing
-  "rir_field_names": [],
-  "hidden": true
-}
-```
-
-`disable_prediction: true` with empty `rir_field_names` is the conventional companion shape — the
-value comes from the prompt, not from extraction.
-
-| Property | Type | Meaning |
-|---|---|---|
-| `prompt` | string | The instruction. Structure it: guidelines, field logic, fallback, examples. |
-| `context` | array | What the model is allowed to see. **Field references only.** |
-
-### `context` takes field references only — there is no document context
-
-`context` accepts TxScript-style references: **`field.<schema_id>`**, plus **`self.attr.label`**
-and **`self.attr.description`**. That is the whole vocabulary. (A production queue's seven
-reasoning fields used exactly two forms between them: `field.<id>` and `self.attr.label`.)
-
-There is **no whole-document, page-text, or attachment context.** A reasoning field cannot read
-the document. This is the single most important thing to know when designing one, because it
-inverts the natural approach.
-
-> **`context` entries are not validated.** The schema API accepts `["document"]`, `["ocr"]`,
-> `["field.does_not_exist"]` and `["self.attr.bogus"]` without complaint — only a non-list value
-> is rejected (`Expected a list of items but got type "str"`). An unsupported entry is stored and
-> then silently contributes nothing. So a plausible-looking `"context": ["document"]` will pass
-> review, pass the API, and quietly starve the model. Treat the vocabulary above as closed.
-
-**Consequence — the "park it in a field" pattern.** Any document content a reasoning field needs
-must first be written into a schema field, by a hook or a formula, and that field then named in
-`context`:
-
-```
-hook / formula  ──writes──>  schema field  ──named in──>  reasoning field's context
-```
-
-To park raw page text, fetch it with `GET /annotations/{id}/page_data?granularity=texts`
-(see [Page data](#page-data-ocr-text-and-spatial-data)) and write it to a plain `string` field
-carrying `"ui_configuration": {"type": "data"}`.
-
-### Prefer several narrow context fields over one blob
-
-Context entries are presented to the model **labelled by the source field's `label`**. So field
-labels are prompt surface, not decoration — and splitting content across a few well-labelled
-fields beats concatenating everything into one field with hand-rolled `### SECTION` markers. The
-platform already provides the delimiting; hand-rolled markers just add tokens the model has to
-re-parse. Name the parked fields for what they contain (`Page text — first page`), not for their
-mechanism (`hook_output_1`).
-
-### Iterating on a prompt
-
-Folklore holds that caching is aggressive enough that *identical inputs produce identical outputs
-even after the prompt changes*, making prompt edits invisible until you switch documents. **That
-did not reproduce.** Measured on the same annotation with byte-identical context content:
-
-| Change | Re-fire used | Result |
-|---|---|---|
-| context content changed | re-extract | recomputed against the new content |
-| prompt changed, input identical | re-extract | new prompt took effect |
-| prompt changed, input identical | **soft re-fire** (`start → content/validate → cancel`) | new prompt took effect |
-
-So a reasoning field **recomputes on an ordinary soft re-fire**, and prompt edits are picked up on
-identical input. Prompt iteration is therefore cheap: edit the prompt, soft re-fire the same
-document, read the value — no need to re-extract or find a fresh document.
-
-Caching may still deduplicate a genuinely unchanged prompt+input pair, which is harmless. Do not
-plan around prompt edits being swallowed.
-
-### `edit` and `no_recalculation`
-
-- `ui_configuration.edit` — `"enabled"` (default) lets a reviewer overwrite the generated value;
-  set it to `"disabled"` to make the field read-only in the UI.
-- `no_recalculation` — when set, the field is generated once and not recomputed on subsequent
-  events, which pins a value a reviewer has accepted.
-
-### A hook writing the context field works — same event chain
-
-**Yes, a reasoning field recalculates from content a hook wrote to its context field within the
-same event chain.** The ordering resolves correctly; you do not need a second pass, and you do not
-need the context source to be a formula field.
-
-Verified directly: a hook on `annotation_content.initialize` wrote a unique sentinel into a plain
-string field, and a reasoning field whose `context` named that field returned the sentinel on the
-same run. Repeated with a second, different sentinel to rule out a stale value.
-
-```
-hook (initialize) writes  zz_parked_text = "SENTINEL=ZEBRA-7734-QUARTZ"
-reasoning field, context: ["field.zz_parked_text"]
-                  output: "ZEBRA-7734-QUARTZ"          ← same run
-```
-
-This is what makes the *park it in a field* pattern above viable end to end: a hook can fetch page
-text, park it, and have a reasoning field consume it in one pass.
+- Earlier answers are reused by three mechanisms; **confirmed-value reuse is always on and ignores
+  the prompt**, so a prompt edit can look ineffective on a queue with history — test on unseen
+  inputs (a queue copy).
+- `number` / `date` values must be a plain decimal / `YYYY-MM-DD` and are stored in
+  `normalized_value`.
+- The prompt is read as an f-string: `{field.<id>}` inserts values; any other brace (e.g. example
+  JSON) sends the text verbatim with no values and no error.
+- ~16,000-character total input limit (`invalid_input`), ~1,000-token response cap
+  (`max_tokens_reached`); all inputs empty → no AI call.
 
 ---
 

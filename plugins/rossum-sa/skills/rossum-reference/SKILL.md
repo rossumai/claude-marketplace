@@ -1,12 +1,14 @@
 ---
 name: rossum-reference
-description: Complete Rossum.ai platform reference including API, architecture, concepts, schemas, extensions, and workflows. Use when answering questions about Rossum, writing Rossum integrations, configuring queues/schemas/hooks, or working with the Rossum API.
+description: Complete Rossum.ai platform reference including API, architecture, concepts, schemas, extensions, and workflows. Use when answering questions about Rossum, writing Rossum integrations, configuring queues/schemas/hooks, designing or debugging reasoning fields (AI/LLM fields), or working with the Rossum API.
 user-invocable: false
 ---
 
 # Rossum.ai Platform Reference
 
 This skill provides comprehensive reference documentation for the Rossum.ai document automation platform. For complete details, see [reference.md](reference.md).
+
+Reasoning fields (AI-computed schema fields: prompt, context, output types, the three answer-reuse mechanisms, correction memory, limits, errors, testing) are in [reasoning-fields.md](reasoning-fields.md).
 
 Which Rossum API operations the `rossum-api` MCP server wraps is tracked in [api-coverage.md](api-coverage.md) (auto-generated). Read (GET) operations without a dedicated tool are still reachable through the generic `rossum_get` tool (shown as ✅ via rossum_get); ⬜ pending = an uncovered write with no MCP tool yet.
 

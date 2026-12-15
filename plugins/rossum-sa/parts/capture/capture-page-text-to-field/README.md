@@ -25,9 +25,10 @@ this hook  ──writes──>  «first_page_field» / «last_page_field»  ─�
 ## Schema fields to create
 
 Both are plain `string` datapoints carrying `"ui_configuration": {"type": "data"}` — the correct
-type for a hook-populated field (`"captured"` produces warnings). Give them **operator-meaningful
-labels**: context entries are presented to the model labelled by the field's `label`, so
-`Page text — first page` earns its place and `hook_output_1` does not.
+type for a hook-populated field (`"captured"` produces warnings). Give them **schema IDs that say
+what they hold**: context entries reach the model keyed by schema ID (Rossum partner guide, Dec
+2026), so `page_text_first` earns its place and `hook_output_1` does not. See
+`rossum-reference/reasoning-fields.md`.
 
 ## Hook object requirements
 
