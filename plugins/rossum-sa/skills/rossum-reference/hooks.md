@@ -47,11 +47,10 @@ Hooks extend Rossum with custom logic. Types: **webhooks**, **serverless functio
 | POST | `/v1/hooks/{id}/test` | Dry-run the hook against a payload; returns `{log, response, stacktrace}`. Wrapped by `rossum_test_hook`, which generates the payload for you and returns it alongside the result |
 | POST | `/v1/hooks/{id}/generate_payload` | Build the payload the platform would send for an `event`/`action` against a real annotation, **without executing the hook**. Wrapped by `rossum_generate_hook_payload` (any event/action, credentials redacted) and `rossum_generate_export_payload` (export action, raw token for local template rendering) |
 | POST | `/v1/hooks/create` | Create a hook **from a Store template**: `hook_template` (URL) plus `name`, `events`, `token_owner`, …; the template supplies the rest. Wrapped by `rossum_create_hook_from_template` |
-| POST | `/v1/hooks/{id}/manual_trigger` | Manual trigger |
 | POST | `/v1/hooks/{id}/invoke` | Run a hook with `invocation.manual` (how scheduled imports are started by hand). An inactive hook answers 400 `Cannot invoke inactive hook` |
 | GET | `/v1/hooks/runs?hook={id}` | Runs of a job hook, newest first, each with a `uuid` and `status` |
 | GET | `/v1/hooks/runs/{uuid}/logs` | The run's detail log lines (status changes, progress, the failure reason). `rossum_list_hook_logs` with `include_run_log=true` attaches them to job rows — see [Job Extension](#job-extension) |
-| GET | `/v1/hooks/{id}/logs` | List call logs — **may return 404 depending on deployment and token**. When it does, `POST /test` is the only reliable evidence a hook executed, since it returns the hook's `log` inline |
+| GET | `/v1/hooks/logs?hook={id}` | List call logs; also filters by `queue`, `annotation`, `request_id`, `log_level`, `status`, `status_code`, `timestamp_before` / `timestamp_after`, `search`. Wrapped by `rossum_list_hook_logs`. **May return 404 depending on deployment and token**. When it does, `POST /test` is the only reliable evidence a hook executed, since it returns the hook's `log` inline |
 
 ### Hook Object Fields
 
@@ -86,8 +85,10 @@ Webhooks send HTTP POST payloads to a configured URL when events occur.
 curl -X POST -H 'Authorization: Bearer TOKEN' \
   -H 'Content-Type: application/json' \
   -d '{
+    "name": "Example webhook",
     "type": "webhook",
-    "events": ["annotation.confirmed"],
+    "queues": ["https://<domain>.rossum.app/api/v1/queues/<queue_id>"],
+    "events": ["annotation_content.confirm"],
     "config": {
       "url": "https://example.com/webhook",
       "timeout_s": 30
@@ -160,16 +161,22 @@ Custom code executed in response to events without maintaining infrastructure. F
 curl -X POST -H 'Authorization: Bearer TOKEN' \
   -H 'Content-Type: application/json' \
   -d '{
+    "name": "Example function",
     "type": "function",
-    "events": ["annotation.to_review"],
+    "queues": ["https://<domain>.rossum.app/api/v1/queues/<queue_id>"],
+    "events": ["annotation_content.initialize"],
     "config": {
-      "runtime": "python3.9",
-      "code": "def handler(event, context): return {}"
+      "runtime": "python3.12",
+      "code": "def rossum_hook_request_handler(payload):\n    return {\"messages\": [], \"operations\": []}"
     },
     "active": true
   }' \
   'https://<domain>.rossum.app/api/v1/hooks'
 ```
+
+- **Runtimes:** `config.runtime` accepts `python3.12`, `nodejs22.x` or `nodejs24.x` (API spec, Dec 2026). A hook still on an older Python runtime is a migration — see the `upgrade` skill.
+- **Entry point:** the code must define `rossum_hook_request_handler(payload)` (Node.js: `exports.rossum_hook_request_handler`) and return `{"messages": [...], "operations": [...]}`; see `coding-best-practices` for the full pattern.
+- **Libraries:** `config.third_party_library_pack` — `"default"` (Python: rossum, requests, jmespath, xmltodict, pydantic, pandas, httpx, boto3, botocore) or `null` (standard library only).
 
 ### Connector Extension
 
@@ -278,16 +285,22 @@ What this means in practice:
 
 ### Webhook Events
 
-| Event | Trigger |
-|-------|---------|
-| `upload.created` | Document uploaded |
-| `annotation.started` | Annotation begins |
-| `annotation.confirmed` | User confirms data |
-| `annotation.in_workflow` | Workflow processing started |
-| `annotation.exported` | Export succeeds |
-| `annotation.rejected` | Annotation rejected |
-| `annotation.failed_export` | Export failed |
-| `email.received` | Email arrives at inbox |
+The values a hook's `events` list accepts (API spec, Dec 2026). Names like `annotation.confirmed` or
+`annotation.exported` are **not** hook events — see the decision table below.
+
+| Event | Fires when | Hook may return | Retried on failure |
+|-------|------------|-----------------|--------------------|
+| `annotation_status.changed` | Annotation `status` changed | — | yes |
+| `annotation_content.initialize` | Annotation initialized (data extracted) | operations, messages | yes |
+| `annotation_content.started` | User entered the validation screen | operations, messages | no (interactive) |
+| `annotation_content.updated` | Annotation data updated | operations, messages | no (interactive) |
+| `annotation_content.user_update` | *Deprecated* in favour of `annotation_content.updated` | operations, messages | no (interactive) |
+| `annotation_content.confirm` | User confirmed the validation screen | operations, messages | no (interactive) |
+| `annotation_content.export` | Annotation is being moved to exported | operations, messages | yes |
+| `upload.created` | Upload object created | files | yes |
+| `email.received` | Email with attachments received | files | yes |
+| `invocation.scheduled` | Scheduled time reached (job / scheduled hooks) | — | yes |
+| `invocation.manual` | `POST /hooks/{id}/invoke` | forwarded hook response | no |
 
 ### Hook event triggers — decision table
 
@@ -297,7 +310,7 @@ Pick the right event when you create a hook, otherwise it silently won't fire.
 |-------|------------|---------|
 | `annotation_status.changed` | Annotation enters a new status (`to_review`, `reviewing`, `confirmed`, `rejected`, `exporting`, `exported`, `failed_export`, `purged`, `deleted`) | Anything keyed on workflow / status transitions: rejection notifications, per-level approval emails, single-line generator on `to_review`, post-export side effects |
 | `annotation_content.initialize` | Right after OCR, before user sees the doc | Pre-fill / seed fields, default values, suggest line items |
-| `annotation_content.user_update` | User edits a field in the UI | Live recalculation, formula-style cross-field updates, real-time validation messages |
+| `annotation_content.user_update` | User edits a field in the UI (*deprecated* in favour of `annotation_content.updated`) | Live recalculation, formula-style cross-field updates, real-time validation messages |
 | `annotation_content.updated` | Any content change incl. API/import | Same as above when you also want to react to programmatic edits |
 | `annotation_content.started` | User opens an annotation for review | Show one-time info messages, lazy lookups |
 | `annotation_content.export` | Just before export payload is built | Last-mile transformations on the export representation |
@@ -309,25 +322,28 @@ Common confusion: a **rejection notification belongs on `annotation_status.chang
 ### Hook Operations Examples
 
 ```bash
-# Test a hook
+# Test a hook — the body carries the payload to send (use generate_payload / rossum_test_hook to build it)
 curl -X POST -H 'Authorization: Bearer TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{"payload": {...}}' \
   'https://<domain>.rossum.app/api/v1/hooks/123/test'
 
-# Manual trigger
+# Manual trigger (invocation.manual) — body properties are merged into the invocation payload
 curl -X POST -H 'Authorization: Bearer TOKEN' \
-  -d '{"annotation_id": 12345}' \
-  'https://<domain>.rossum.app/api/v1/hooks/123/manual_trigger'
+  -H 'Content-Type: application/json' \
+  -d '{"SAP_ID": "1234"}' \
+  'https://<domain>.rossum.app/api/v1/hooks/123/invoke'
 
 # View hook logs
 curl -H 'Authorization: Bearer TOKEN' \
-  'https://<domain>.rossum.app/api/v1/hooks/123/logs?page_size=50'
+  'https://<domain>.rossum.app/api/v1/hooks/logs?hook=123&page_size=50'
 ```
 
 ## Hook Logs
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
-| GET | `/v1/hook_logs` | List hook execution logs |
+| GET | `/v1/hooks/logs` | List hook call logs (filter with `hook`, `queue`, `annotation`, …) |
 
 Records include: request sent, response received, timestamp, duration, success/failure, error messages.
 

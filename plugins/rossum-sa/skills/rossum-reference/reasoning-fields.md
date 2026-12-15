@@ -48,8 +48,10 @@ and validate its output with a rule where possible.
   reasoning field is accepted on an org that cannot run it; the field then never produces a value,
   with no error anywhere *(verified, non-enabled sandbox)*. Confirm entitlement before designing
   around reasoning fields — "the PATCH worked" is not evidence.
-- **The `memory` block needs a separate feature, *memory fields*.** Here the gate *is* enforced:
-  without it the schema cannot be saved *(guide)*.
+- **The `memory` block needs a separate feature, *memory fields*, which is behind a feature flag —
+  not generally released** (confirmed by Rossum product, Dec 2026). Rossum has to switch it on per
+  org; do not promise it in a SOW without that confirmation. Here the gate *is* enforced: without
+  it the schema cannot be saved *(guide)*.
 - The model runs on AWS Bedrock in the region of the Rossum environment *(guide)* — relevant when a
   customer asks about data residency.
 
@@ -219,7 +221,8 @@ vendor:
 }
 ```
 
-- Needs the *memory fields* org feature (enforced — the schema will not save without it).
+- Needs the *memory fields* org feature — **behind a feature flag, not generally released**
+  (Dec 2026); enforced — the schema will not save without it.
 - Exactly one provider: `"type": "master_data_hub"` or a custom memory hook (`hook_interface`).
 - `index_formula` is a formula (max 2,000 characters) that builds the match key. **Empty key →
   nothing is matched or learned.**
@@ -227,11 +230,23 @@ vendor:
   learn. Memory is **shared by every queue using the same dataset**.
 - **Add the block before documents are processed** — a value can only be learned on a document that
   was evaluated with it.
-- Queue setting `memory_learning_mode`: `automatic` (default) learns on confirm; `manual` stops
-  that, and a rule with the *learn memory* action can learn on confirm or after export instead
-  *(guide; the rule action's API name is not yet verified)*.
+- Queue setting **`settings.memory_learning_mode`** (in the queue's `settings` object — seen as
+  `"automatic"` in an exported production-like config *(verified)*): `automatic` (default) learns on
+  confirm; `manual` stops that, and a rule with a *learn memory* action can learn on confirm or
+  after export instead *(guide)*. **That rule action is not in the public API spec** (Dec 2026: the
+  rule action types are `show_message`, `add_automation_blocker`, `change_status`, `change_queue`,
+  `add_label`, `remove_label`, `show_field`, `hide_field`, `add_validation_source`, `send_email`,
+  `custom`, `exclude_from_training`) — confirm with Rossum before designing around it.
+- `memory`, `index_formula` and `memory_learning_mode` are **not in the public API spec** either —
+  consistent with the feature being flagged; they do appear in exported org configurations.
+- **The `memory` block is not reasoning-only.** The same shape sits on `enum` fields with
+  `ui_configuration.type: "lookup"` (a datapoint type the API spec lists alongside `reasoning`,
+  configured with a `matching` block) *(verified in an exported config)*. Observed keys are built
+  with a field-name prefix per part and `default_to`, e.g.
+  `f"vendor;item_code:{default_to(field.item_code, "")};currency:{default_to(field.currency, "")}"`
+  — note such a key is never empty, so it always matches and learns.
 
-All of the above is *(guide)*.
+Unless marked otherwise, the above is *(guide)*.
 
 ## When it recomputes
 
@@ -322,5 +337,5 @@ written value and its source field.
 - [ ] Number/date consumers read `normalized_value`
 - [ ] Tested on documents the queue has never seen, against expected values
 - [ ] Exact logic (maths, dates, counting) moved to formula fields
-- [ ] Memory decided: yes/no, match key, dataset name (separate dataset for test copies)
+- [ ] Memory decided: yes/no, match key, dataset name (separate dataset for test copies) — and the feature flag confirmed by Rossum for this org
 - [ ] Users told that what they confirm affects later documents with the same inputs
