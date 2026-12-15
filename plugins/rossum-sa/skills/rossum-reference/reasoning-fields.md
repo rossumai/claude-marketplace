@@ -6,8 +6,10 @@ schema. With a list of options it **classifies** (returns one option); without o
 **transforms** (returns a new text, number or date).
 
 **Provenance.** Facts marked *(guide)* come from Rossum's partner guide *Reasoning Fields*
-(December 2026, product behaviour during Limited Availability — details can change). Facts marked
-*(verified)* were measured on a live org. Unmarked statements are design guidance.
+(December 2026, reviewed by Rossum's development team; product behaviour during Limited
+Availability — details can change). Treat them as authoritative product behaviour. Facts marked
+*(verified)* were measured on a live org or seen in exported configuration. Unmarked statements are
+design guidance.
 
 ## Contents
 
