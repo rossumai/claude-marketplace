@@ -25,29 +25,29 @@
 
 ## 0. Which CIB am I looking at?
 
-**Naming.** CIB is now also called **AP Base**; the two names are interchangeable. Object names keep the CIB form (` (CIB)` suffixes), so search for `CIB`. **[3.0.0]** renamed the `Coupa Integration Baseline` workspace to `Queue Templates` and its two queues (with their schemas and inboxes) to `Line level taxation template` and `Header level taxation template`; up to v2.3.0 they were `AP Documents - line level taxation` and `AP Documents - header level taxation`. The two extraction engines kept the old names.
+**Naming.** CIB is now also called **AP Base**; the two names are interchangeable. Object names keep the CIB form (` (CIB)` suffixes), so search for `CIB`. **[3.0.0]** renamed the `Coupa Integration Baseline` workspace to `Queue Templates` and its two queues (with their schemas and inboxes) to `Line level taxation template` and `Header level taxation template`; up to v2.3.0 they were `AP Documents - line level taxation` and `AP Documents - header level taxation`. The two extraction engines kept the old names. **[3.1.0]** dropped the order numbers from every workspace name — `Inbox`, `Belgium`, `Poland`, `France`, `Germany`, `Italy`, `Mexico`, `Romania`, `United States` (up to v3.0.0 `1. Inbox`, `2. Belgium` … `9. United States`), plus the new `Serbia`, `Norway`, `Denmark` and `United Arab Emirates`. Rossum lists workspaces by name, so `10. Serbia` would have sorted before `2. Belgium`. Queue names did not change; search for a workspace by its country name, never by a numbered one.
 
 Two baselines are in production. **CIB 2.0 is a fresh install only — there is no in-place upgrade path from 1.x**, so an organisation runs one or the other, never a mixture. Establish which one before answering anything about a live org: the queue topology, the export chain and the hook names all differ.
 
 | Signal | CIB 1.x | CIB 2.0 |
 |---|---|---|
-| Workspaces / queues | 1 / 2 | 6 / 7 (v2.0.x); 8 / 9 from v2.1.0; 9 / 10 from v2.2.0; 10 / 11 from v3.0.0 |
-| Country queues, e-invoicing inbox | absent | present — BE / PL / FR / DE; + IT / MX from v2.1.0; + RO from v2.2.0; + US (header-level taxation, no e-invoicing) from v3.0.0 |
-| Baseline workspace / queue names | `Coupa Integration Baseline` / `AP Documents - line level taxation`, `… - header level taxation` | the same up to v2.3.0; `Queue Templates` / `Line level taxation template`, `Header level taxation template` from v3.0.0 |
+| Workspaces / queues | 1 / 2 | 6 / 7 (v2.0.x); 8 / 9 from v2.1.0; 9 / 10 from v2.2.0; 10 / 11 from v3.0.0; 14 / 15 from v3.1.0 |
+| Country queues, e-invoicing inbox | absent | present — BE / PL / FR / DE; + IT / MX from v2.1.0; + RO from v2.2.0; + US (header-level taxation, no e-invoicing) from v3.0.0; + RS / NO / DK / AE from v3.1.0 |
+| Baseline workspace / queue names | `Coupa Integration Baseline` / `AP Documents - line level taxation`, `… - header level taxation` | the same up to v2.3.0; `Queue Templates` / `Line level taxation template`, `Header level taxation template` from v3.0.0. Country workspaces numbered (`2. Belgium`) up to v3.0.0, plain country names (`Belgium`) from v3.1.0 |
 | Rule names | prefixed `TEST - ` | no prefix |
-| Rule count | 48 | 53 (v2.0.x); 55 from v2.1.0; 56 from v2.2.0; 58 from v2.3.0; 77 from v3.0.0 |
+| Rule count | 48 | 53 (v2.0.x); 55 from v2.1.0; 56 from v2.2.0; 58 from v2.3.0; 77 from v3.0.0; 81 from v3.1.0 |
 | Master-data import hooks | `Coupa Webhook Import - X (CIB)`, `type: webhook` | `Coupa Master Data Import - X (CIB)`, `type: job` |
 | Export chain | 8 webhooks, four of them `… - parse response` | 5 `Export Pipeline - N.` serverless functions |
 | Coupa API responses stored in | schema fields (`api1_response_body`, …) | `document_relations` |
 | Baseline queue IDs (source org) | 1260377 line, 1260388 header | 2766927 line, 2766928 header |
-| Line-level engine fields | 43 | 63 (v2.0.x); 72 from v2.1.0 (unchanged through v3.0.0) |
-| Email templates | 10 | 35 (v2.0.x); 45 from v2.1.0; 50 from v2.2.0; 55 from v3.0.0 |
+| Line-level engine fields | 43 | 63 (v2.0.x); 72 from v2.1.0 (unchanged through v3.0.0); 75 from v3.1.0 |
+| Email templates | 10 | 35 (v2.0.x); 45 from v2.1.0; 50 from v2.2.0; 55 from v3.0.0; 75 from v3.1.0 (five per queue) |
 | `_cib_deploy_manifest` collection (optional) | `cib_version: v1.x.y` | `cib_version: v2.x.y` or `v3.x.y` |
 
 **In a live org** — the queue count is the fastest signal:
 
 ```
-rossum_list_queues    # 2 queues -> 1.x;  7, 9, 10 or 11 queues incl. "E-invoicing Inbox" -> 2.0 (9 = v2.1.0 with IT and MX; 10 = v2.2.x/v2.3.0 with RO; 11 = v3.0.0+ with US and the "… taxation template" queues)
+rossum_list_queues    # 2 queues -> 1.x;  7, 9, 10, 11 or 15 queues incl. "E-invoicing Inbox" -> 2.0 (9 = v2.1.0 with IT and MX; 10 = v2.2.x/v2.3.0 with RO; 11 = v3.0.0 with US and the "… taxation template" queues; 15 = v3.1.0+ with RS, NO, DK and AE)
 rossum_list_hooks     # "Coupa Webhook Import - …" -> 1.x;  "Coupa Master Data Import - …" -> 2.0
 ```
 
@@ -56,13 +56,13 @@ rossum_list_hooks     # "Coupa Webhook Import - …" -> 1.x;  "Coupa Master Data
 **In a pulled prd2 tree:**
 
 ```bash
-ls <org>/<dir>/workspaces        # 1 workspace -> 1.x;  6 -> 2.0 (v2.0.x);  8 -> v2.1.0;  9 -> v2.2.x/v2.3.0;  10 incl. "Queue Templates" -> v3.0.0+
+ls <org>/<dir>/workspaces        # 1 workspace -> 1.x;  6 -> 2.0 (v2.0.x);  8 -> v2.1.0;  9 -> v2.2.x/v2.3.0;  10 incl. "Queue Templates" -> v3.0.0;  14, names without numbers -> v3.1.0+
 ls <org>/<dir>/rules | head -1   # "TEST - …" -> 1.x
 ```
 
-Throughout this reference, a heading or row tagged **[1.x]** or **[2.0]** applies only to that baseline; **[2.1.0]** marks what v2.1.0 added on top of 2.0 — the Italian and Mexican country queues, their ingestion configurations and routing rules, the CFDI section and `item_po_line_number`. **[2.2.0]** marks the Romanian country queue, its RO-CIUS ingestion configuration and routing rule; **[2.3.0]** marks the contract-export, description-length and e-invoice country-routing changes. **[3.0.0]** marks the US queue and the `Queue Templates` renames, credit notes linked to their original invoice (a new import job, dataset, MDH configurations, fields and rules), the schema-formula refactoring (Coupa rounding, tax rates, charges, one credit-note sign rule, sum checks), the export changes (tags, buyer tax registration, contract on every line, tax-code rate), the removed fields and the Store-template code bumps. v2.2.1 only cleared a stray `rir_url` on the RO queue (see 1.2). The release `CHANGELOG.md` in [rossumai/rossum-coupa-integration](https://github.com/rossumai/rossum-coupa-integration) is the authoritative per-version list, and from v3.0.0 the release also publishes the AP Base documentation (configuration, extraction schemas, e-invoicing mappings) at [rossumai.github.io/rossum-coupa-integration](https://rossumai.github.io/rossum-coupa-integration/). Every 2.x release, and 3.0.0, is still 2.0 in every respect this reference distinguishes: same export chain, same import jobs (3.0.0 adds one), same fresh-install rule. 3.0.0 is a major version because names and behaviour a customisation can depend on changed — review a customisation built on 2.x before reusing it on 3.0.0. Untagged content applies to every baseline — the MDH matching cascades and every shared schema formula up to v2.3.0, and all 48 baseline rules, are carried into 2.0 unchanged; where 3.0.0 changed them, the text says so. What 2.0 *did* change in the schema is listed in section 3.
+Throughout this reference, a heading or row tagged **[1.x]** or **[2.0]** applies only to that baseline; **[2.1.0]** marks what v2.1.0 added on top of 2.0 — the Italian and Mexican country queues, their ingestion configurations and routing rules, the CFDI section and `item_po_line_number`. **[2.2.0]** marks the Romanian country queue, its RO-CIUS ingestion configuration and routing rule; **[2.3.0]** marks the contract-export, description-length and e-invoice country-routing changes. **[3.0.0]** marks the US queue and the `Queue Templates` renames, credit notes linked to their original invoice (a new import job, dataset, MDH configurations, fields and rules), the schema-formula refactoring (Coupa rounding, tax rates, charges, one credit-note sign rule, sum checks), the export changes (tags, buyer tax registration, contract on every line, tax-code rate), the removed fields and the Store-template code bumps. **[3.1.0]** marks the Serbian, Norwegian, Danish and UAE country queues with their ingestion configurations, routing rules and routing signals, the workspaces renamed without order numbers, the Invoice From / Ship From address fields, `delivery_number`, the header service period from e-invoices and the `period-start-date` / `period-end-date` export, the amount lines of non-PO documents, the negative-line and zero-quantity fix, and the e-invoice mapping fixes. v2.2.1 only cleared a stray `rir_url` on the RO queue (see 1.2). The release `CHANGELOG.md` in [rossumai/rossum-coupa-integration](https://github.com/rossumai/rossum-coupa-integration) is the authoritative per-version list, and from v3.0.0 the release also publishes the AP Base documentation (configuration, extraction schemas, e-invoicing mappings) at [rossumai.github.io/rossum-coupa-integration](https://rossumai.github.io/rossum-coupa-integration/). Every 2.x release, and 3.0.0 and 3.1.0, is still 2.0 in every respect this reference distinguishes: same export chain, same import jobs (3.0.0 adds one), same fresh-install rule. 3.1.0 adds no hook and no import; like every release it is for new deployments only, and an org deployed from 3.0.0 is not upgraded to it. 3.0.0 is a major version because names and behaviour a customisation can depend on changed — review a customisation built on 2.x before reusing it on 3.0.0. Untagged content applies to every baseline — the MDH matching cascades and every shared schema formula up to v2.3.0, and all 48 baseline rules, are carried into 2.0 unchanged; where 3.0.0 changed them, the text says so. What 2.0 *did* change in the schema is listed in section 3.
 
-**Names and IDs**. Every shipped hook and rule name ends in ` (CIB)` — e.g. `MDH - Main (CIB)`, `PO is Closed (CIB)` — except the hook `Coupa E-Invoicing`, the `Move to XX queue` rules (four on v2.0.x, six from v2.1.0, seven from v2.2.0; the US queue in 3.0.0 has none), `KSeF Offline Invoice (PL)` and the inactive 1.x `Export Pipeline - Request Processor`. Search by the full name. Every numeric hook, rule, queue, schema and engine ID in this reference is a **source-org ID** of the release; a deployed organisation gets its own, so use the IDs to recognise the shape, never to address objects.
+**Names and IDs**. Every shipped hook and rule name ends in ` (CIB)` — e.g. `MDH - Main (CIB)`, `PO is Closed (CIB)` — except the hook `Coupa E-Invoicing`, the `Move to XX queue` rules (four on v2.0.x, six from v2.1.0, seven from v2.2.0, eleven from v3.1.0; the US queue has none), `KSeF Offline Invoice (PL)` and the inactive 1.x `Export Pipeline - Request Processor`. Search by the full name. Every numeric hook, rule, queue, schema and engine ID in this reference is a **source-org ID** of the release; a deployed organisation gets its own, so use the IDs to recognise the shape, never to address objects.
 
 ---
 
@@ -103,7 +103,7 @@ Peppol / national platform ──> Coupa ──(upload + invoice_enrichable_docu
                                                                                       │
                                                         routing rule on source_country (on confirm)
                                                                                       │
-                                                                   Country queue (BE / PL / FR / DE; + IT / MX [2.1.0]; + RO [2.2.0])
+                                                                   Country queue (BE / PL / FR / DE; + IT / MX [2.1.0]; + RO [2.2.0]; + RS / NO / DK / AE [3.1.0])
                                                                                       │
                                                         full CIB logic -> Export Pipeline -> Coupa
 ```
@@ -119,27 +119,33 @@ From the country queue onwards an e-invoice is processed exactly like a PDF. See
 | **AP Documents - line level taxation** | 1260377 | Tax codes per line item | Europe, APAC | Has `fully_tax_coded` check, per-line tax rates/amounts, charges table with tax per charge |
 | **AP Documents - header level taxation** | 1260388 | Single tax at header | US | No tax codes, shipping/handling/misc charges as separate fields, simpler submission logic |
 
-**[2.0] — six workspaces, seven queues; [2.1.0] eight workspaces, nine queues; [2.2.0] nine workspaces, ten queues; [3.0.0] ten workspaces, eleven queues:**
+**[2.0] — six workspaces, seven queues; [2.1.0] eight workspaces, nine queues; [2.2.0] nine workspaces, ten queues; [3.0.0] ten workspaces, eleven queues; [3.1.0] fourteen workspaces, fifteen queues.** The workspace column gives the v3.1.0 names; up to v3.0.0 they carried an order number, shown in brackets:
 
 | Workspace | Queue | ID | Role |
 |---|---|---|---|
 | Coupa Integration Baseline (**[3.0.0]** `Queue Templates`) | AP Documents - line level taxation (**[3.0.0]** `Line level taxation template`) | 2766927 | Baseline AP queue, line-level taxation |
 | Coupa Integration Baseline (**[3.0.0]** `Queue Templates`) | AP Documents - header level taxation (**[3.0.0]** `Header level taxation template`) | 2766928 | Baseline AP queue, header-level taxation |
-| 1. Inbox | E-invoicing Inbox | 2860788 | Triage only — maps e-invoice XML, then routes |
-| 2. Belgium | AP Documents - BE | 2860789 | Full AP queue |
-| 3. Poland | AP Documents - PL | 2841935 | Full AP queue + KSeF section |
-| 4. France | AP Documents - FR | 2868272 | Full AP queue + Peppol party fields |
-| 5. Germany | AP Documents - DE | 3013757 | Full AP queue |
-| 6. Italy **[2.1.0]** | AP Documents - IT | 3242608 | Full AP queue + `split_payment_mechanism` |
-| 7. Mexico **[2.1.0]** | AP Documents - MX | 3251179 | Full AP queue + CFDI section |
-| 8. Romania **[2.2.0]** | AP Documents - RO | 3351481 | Full AP queue |
-| 9. United States **[3.0.0]** | AP Documents - US | 3405758 | Full AP queue, header-level taxation; no e-invoice format |
+| Inbox (`1. Inbox`) | E-invoicing Inbox | 2860788 | Triage only — maps e-invoice XML, then routes |
+| Belgium (`2. Belgium`) | AP Documents - BE | 2860789 | Full AP queue |
+| Poland (`3. Poland`) | AP Documents - PL | 2841935 | Full AP queue + KSeF section |
+| France (`4. France`) | AP Documents - FR | 2868272 | Full AP queue + Peppol party fields |
+| Germany (`5. Germany`) | AP Documents - DE | 3013757 | Full AP queue |
+| Italy (`6. Italy`) **[2.1.0]** | AP Documents - IT | 3242608 | Full AP queue + `split_payment_mechanism` |
+| Mexico (`7. Mexico`) **[2.1.0]** | AP Documents - MX | 3251179 | Full AP queue + CFDI section |
+| Romania (`8. Romania`) **[2.2.0]** | AP Documents - RO | 3351481 | Full AP queue |
+| United States (`9. United States`) **[3.0.0]** | AP Documents - US | 3405758 | Full AP queue, header-level taxation; no e-invoice format |
+| Serbia **[3.1.0]** | AP Documents - RS | 3415175 | Full AP queue |
+| Norway **[3.1.0]** | AP Documents - NO | 3415247 | Full AP queue |
+| Denmark **[3.1.0]** | AP Documents - DK | 3415263 | Full AP queue |
+| United Arab Emirates **[3.1.0]** | AP Documents - AE | 3415514 | Full AP queue |
 
 Every country queue is a **complete AP processing queue** carrying the whole CIB logic — matching, validation, enrichment, tagging and the export pipeline. PDFs for that country can be sent straight to it. The Inbox is the only queue that is *not* a processing queue: it has no export pipeline and no matching, and documents leave it by routing rather than by export.
 
 **[3.0.0] The US queue** is a copy of the header-level taxation queue — tax as one amount on the header, no tax codes — on the same engine, hooks and rules as that queue (its schema is node-for-node the header-level one, 228 nodes). It receives PDFs by email or upload only: there is no US ingestion configuration and no `Move to US queue` rule, and `Coupa E-Invoicing Status Sync (CIB)` is not bound to it. The renamed `Queue Templates` queues are still complete AP queues with every hook and rule bound; the release presents them as the queues to copy when a new queue is needed.
 
-Each country queue carries the locale of its market — `nl_BE`, `pl_PL`, `fr_FR`, `de_DE`, `it_IT`, `es_MX`, **[2.2.0]** `ro_RO`, **[3.0.0]** `en_US` (US). Market locales start with v2.1.0; earlier trees had `en_GB` on every country queue. The baseline queues keep `en_GB` (line level) and `en_US` (header level), the Inbox `en_GB`.
+**[3.1.0] The RS, NO, DK and AE queues** are copies of the RO queue (each built from the previous one): line-level taxation engine, the same 26 hooks and 65 rules as every other e-invoicing country queue, schema identical to RO's apart from `country_code`. Each has a `Move to XX queue` rule on the Inbox, a `Coupa E-Invoicing` configuration (8.4) and the status sync, and trains the line-level engine.
+
+Each country queue carries the locale of its market — `nl_BE`, `pl_PL`, `fr_FR`, `de_DE`, `it_IT`, `es_MX`, **[2.2.0]** `ro_RO`, **[3.0.0]** `en_US` (US), **[3.1.0]** `sr_Latn_RS`, `nb_NO`, `da_DK` and `ar_AE` (Rossum has no `en_AE`). Market locales start with v2.1.0; earlier trees had `en_GB` on every country queue. The baseline queues keep `en_GB` (line level) and `en_US` (header level), the Inbox `en_GB`.
 
 **Quality spot check.** **[3.0.0]** every queue has `quality_spot_check_percentage` 0.02 — 2 % of the documents a queue would automate go to review, Rossum's default for new queues. Up to v2.3.0 the Inbox, BE, PL, FR and both baseline queues shipped 0 (DE, IT, MX and RO already 0.02); Rossum no longer accepts values below 0.001, and a stored 0 takes effect as that minimum.
 
@@ -153,29 +159,29 @@ Both baselines deploy two dedicated, learning-enabled engines. **[1.x]** a 43-fi
 
 | Engine | ID | Fields | Bound queues |
 |---|---|---|---|
-| AP Documents - line level taxation | 56992 | 63; **[2.1.0]** 72 | baseline line-level, E-invoicing Inbox, BE, PL, FR, DE — **six queues**; **[2.1.0]** + IT, MX — **eight**; **[2.2.0]** + RO — **nine** (unchanged in 3.0.0) |
+| AP Documents - line level taxation | 56992 | 63; **[2.1.0]** 72; **[3.1.0]** 75 | baseline line-level, E-invoicing Inbox, BE, PL, FR, DE — **six queues**; **[2.1.0]** + IT, MX — **eight**; **[2.2.0]** + RO — **nine** (unchanged in 3.0.0); **[3.1.0]** + RS, NO, DK, AE — **thirteen** |
 | AP Documents - header level taxation | 56991 | 41; **[2.1.0]** 42 | baseline header-level — one queue; **[3.0.0]** + US — **two** |
 
-The line-level engine is **shared by six queues (eight on v2.1.0, nine from v2.2.0)**, which matters when removing any of them — see [2.4 Never remove](#24-never-remove). **[3.0.0]** the header-level engine is shared too, by the header-level template and the US queue. The engines keep their `AP Documents - … taxation` names in 3.0.0, although the baseline queues no longer carry them; the field counts did not change.
+The line-level engine is **shared by six queues (eight on v2.1.0, nine from v2.2.0, thirteen from v3.1.0)**, which matters when removing any of them — see [2.4 Never remove](#24-never-remove). **[3.0.0]** the header-level engine is shared too, by the header-level template and the US queue. The engines keep their `AP Documents - … taxation` names in 3.0.0 and 3.1.0, although the baseline queues no longer carry them; the field counts did not change in 3.0.0. **[3.1.0]** the line-level engine gains three fields — `delivery_number`, `invoice_from_address_json`, `ship_from_address_json` — 75 in all; the header-level engine stays at 42 (117 engine fields in the release).
 
 On an engine-bound queue the schema and the engine must agree: every extracted field needs a matching engine field, and the schema field must not carry `rir_field_names`. Adding an extracted field means creating the engine field first, then the schema field. One harmless leftover: `charge_type` carries `rir_field_names` on every line-engine schema and has no engine field.
 
-**[2.1.0]** The nine new line-engine fields are `item_po_line_number` and the eight CFDI fields (3.15); the header-level engine gained `item_po_line_number` only. **Binding a queue to an engine and training the engine on it are separate settings**: a queue uses the engine through its own `engine`, but contributes to training only if it is listed in the engine's `training_queues`. In v2.1.0 the IT and MX queues use engine 56992 but are **not** in its `training_queues`, which still lists the six v2.0 queues. **[2.2.0]** `training_queues` lists all nine queues that use the engine, IT, MX and RO included. In an org deployed from v2.1.0, add IT and MX when the customer should train on those markets: `rossum_get /api/v1/engines/<id>` shows the list. **[3.0.0]** the header-level engine's `training_queues` lists the header-level template and the US queue; up to v2.3.0 it listed only the header-level baseline queue. The line-level engine's list is unchanged (the line-level template, the Inbox and the seven e-invoicing country queues).
+**[2.1.0]** The nine new line-engine fields are `item_po_line_number` and the eight CFDI fields (3.15); the header-level engine gained `item_po_line_number` only. **Binding a queue to an engine and training the engine on it are separate settings**: a queue uses the engine through its own `engine`, but contributes to training only if it is listed in the engine's `training_queues`. In v2.1.0 the IT and MX queues use engine 56992 but are **not** in its `training_queues`, which still lists the six v2.0 queues. **[2.2.0]** `training_queues` lists all nine queues that use the engine, IT, MX and RO included. In an org deployed from v2.1.0, add IT and MX when the customer should train on those markets: `rossum_get /api/v1/engines/<id>` shows the list. **[3.0.0]** the header-level engine's `training_queues` lists the header-level template and the US queue; up to v2.3.0 it listed only the header-level baseline queue. The line-level engine's list is unchanged in 3.0.0 (the line-level template, the Inbox and the seven e-invoicing country queues). **[3.1.0]** it lists all thirteen queues on the engine, RS, NO, DK and AE included.
 
-Only **some** fields populated from an e-invoice mapping carry `score_threshold: 0` — 22 of the 54 mapped schema ids on the Inbox schema, 13 of 45 on BE (v2.0.x counts; **[2.1.0]** adds `item_po_line_number`, also at `score_threshold: 0`, to every configuration, and the CFDI fields on the Inbox). `document_id`, `amount_total`, `date_issue`, `sender_name`, `iban` and others do not. For the fields that have it, extraction confidence never blocks automation while they remain trainable; the others use the normal threshold.
+Only **some** fields populated from an e-invoice mapping carry `score_threshold: 0` — 22 of the 54 mapped schema ids on the Inbox schema, 13 of 45 on BE (v2.0.x counts; **[2.1.0]** adds `item_po_line_number`, also at `score_threshold: 0`, to every configuration, and the CFDI fields on the Inbox). `document_id`, `amount_total`, `date_issue`, `sender_name`, `iban` and others do not. For the fields that have it, extraction confidence never blocks automation while they remain trainable; the others use the normal threshold. **[3.1.0]** the three new fields (`delivery_number` and the two address JSON fields) are captured with `score_threshold: 0`.
 
 ### 1.4 Document Workflows
 
-- **Non-PO (Draft)**: No PO number — always drafted in Coupa. Custom account coding can enable submission.
+- **Non-PO (Draft)**: No PO number — always drafted in Coupa. Custom account coding can enable submission. **[3.1.0]** every line is exported as an amount line (`InvoiceAmountLine`, the line's net as its price), see 12.
 - **PO-backed (Submit or Draft)**: PO matched — submitted if all conditions met (tax coded, no mismatches, not credit note, enforce_draft=No).
-- **Contract-backed (Submit or Draft)**: Contract matched with default billing — submitted if conditions met. **[3.0.0]** on line-level taxation queues only when fully tax coded, like a PO-backed one (up to v2.3.0 it was submitted with uncoded lines).
+- **Contract-backed (Submit or Draft)**: Contract matched with default billing — submitted if conditions met. **[3.0.0]** on line-level taxation queues only when fully tax coded, like a PO-backed one (up to v2.3.0 it was submitted with uncoded lines). **[3.1.0]** not PO-backed, so its lines are amount lines like a non-PO document's.
 - **Credit Notes**: up to v2.3.0 always drafted in Coupa regardless of other conditions. **[3.0.0]** linked to their original invoice and submitted under the invoice conditions once the original is matched and, for a PO-backed original, every line has its original line (see [13](#13-credit-note-handling)).
 
 ---
 
 ## 2. Scoping the Deployment [2.0]
 
-**CIB 2.0 deploys everything, every time.** The init script has no country or feature switches: a customer who processes no e-invoices, or who operates in only some of BE / PL / FR / DE (/ IT / MX on v2.1.0; / RO from v2.2.0; / US from v3.0.0), still gets all seven queues — nine on v2.1.0, ten from v2.2.0, eleven from v3.0.0. Trimming the deployment to what they actually use is a normal part of the handover.
+**CIB 2.0 deploys everything, every time.** The init script has no country or feature switches: a customer who processes no e-invoices, or who operates in only some of BE / PL / FR / DE (/ IT / MX on v2.1.0; / RO from v2.2.0; / US from v3.0.0; / RS / NO / DK / AE from v3.1.0), still gets all seven queues — nine on v2.1.0, ten from v2.2.0, eleven from v3.0.0, fifteen from v3.1.0. Trimming the deployment to what they actually use is a normal part of the handover.
 
 **Do it before any document is uploaded.** Queue deletion is asynchronous with a 24-hour grace window, and an annotation sitting in a queue you are about to delete turns a two-minute cleanup into a migration.
 
@@ -185,7 +191,7 @@ Only **some** fields populated from an e-invoice mapping carry `score_threshold:
 |---|---|---|
 | No e-invoicing, one taxation model | the baseline queue for that model | the Inbox, all e-invoicing country queues, the other baseline queue, all e-invoicing hooks; **[3.0.0]** the US queue unless the row below applies |
 | No e-invoicing, both taxation models | both baseline queues | the Inbox, all e-invoicing country queues, all e-invoicing hooks; **[3.0.0]** the US queue unless the row below applies |
-| E-invoicing in some of the shipped countries (BE/PL/FR/DE; + IT/MX on v2.1.0; + RO from v2.2.0) | the Inbox + the country queues they operate in | the country queues they do not, and each one's ingestion configuration |
+| E-invoicing in some of the shipped countries (BE/PL/FR/DE; + IT/MX on v2.1.0; + RO from v2.2.0; + RS/NO/DK/AE from v3.1.0) | the Inbox + the country queues they operate in | the country queues they do not, and each one's ingestion configuration |
 | E-invoicing in a country CIB does not ship | the Inbox + baseline queues | nothing — this is a build, not a prune: a new country queue, schema, ingestion configuration and routing rule are required |
 | **[3.0.0]** US documents with header-level taxation (combines with any row above) | `AP Documents - US` — it can stand in for the header-level template | nothing extra: the US queue has no ingestion configuration, routing rule or status sync |
 
@@ -199,7 +205,7 @@ For each dropped country `XX`, in this order:
 
 1. **Routing rule** — delete `Move to XX queue`. Do this *first*: a routing rule pointing at a deleted queue is a rule that fires and fails.
 2. **Ingestion configuration** — in the `Coupa E-Invoicing` hook, delete the configuration(s) whose `source_country` literal is `XX` (see [8.4 Format coverage](#84-format-coverage)). Left in place, the XML still maps, still lands in the Inbox, and then has nowhere to go.
-3. **Queue-scoped rules** — remove the queue from the `queues` array of every rule listing it. The 48 baseline rules split 36 / 8 / 4: 36 are bound to every AP queue, 8 to the line-level queue and every country queue, and 4 to the header-level queue only (see 6). A country queue therefore appears in 44 of them. **[2.3.0]** adds two common rules (`Description Too Long …`, see 6.1): 50 baseline rules split 38 / 8 / 4, and a country queue appears in 46. **[3.0.0]** 69 baseline rules split 58 / 7 / 4 — 19 new common rules (credit notes, PO-line mismatches, the `Show … (final)` rules, see 6.5), and `Required - Total Amount or Total Without Tax` moved from the line-level group to the common one. An e-invoicing country queue appears in 65 of them (PL in 66 with `KSeF Offline Invoice (PL)`), the US queue, like the header-level template, in 62 (58 common + 4 header-level).
+3. **Queue-scoped rules** — remove the queue from the `queues` array of every rule listing it. The 48 baseline rules split 36 / 8 / 4: 36 are bound to every AP queue, 8 to the line-level queue and every country queue, and 4 to the header-level queue only (see 6). A country queue therefore appears in 44 of them. **[2.3.0]** adds two common rules (`Description Too Long …`, see 6.1): 50 baseline rules split 38 / 8 / 4, and a country queue appears in 46. **[3.0.0]** 69 baseline rules split 58 / 7 / 4 — 19 new common rules (credit notes, PO-line mismatches, the `Show … (final)` rules, see 6.5), and `Required - Total Amount or Total Without Tax` moved from the line-level group to the common one. An e-invoicing country queue appears in 65 of them (PL in 66 with `KSeF Offline Invoice (PL)`), the US queue, like the header-level template, in 62 (58 common + 4 header-level). **[3.1.0]** the same 69 rules and split; RS, NO, DK and AE appear in 65 each.
 
    **For a live org, read the bindings from the API.** `rossum_list_rules` (or `GET /api/v1/rules?queue=<id>`) is authoritative. The v2.1.0 release tree was pulled without `prd2 pull --all`, so its 48 rule files' `queues` arrays listed only the six v2.0 AP queues and **v2.1.0 shipped with no baseline rule bound to IT or MX**. In an org deployed from v2.1.0, check that the IT and MX queues have their 44 rules. Fixed in v2.2.0, whose rule files bind all country queues.
 4. **Hook bindings** — remove the queue from the `queues` array of every hook bound to it.
@@ -211,9 +217,9 @@ If **every** country goes, apply 2.3 as well — an Inbox with no country queue 
 ### 2.3 Removing e-invoicing entirely
 
 1. Apply 2.2 for every country.
-2. Delete any remaining `Move to XX queue` rules (BE/PL/FR/DE; + IT/MX on v2.1.0; + RO from v2.2.0).
+2. Delete any remaining `Move to XX queue` rules (BE/PL/FR/DE; + IT/MX on v2.1.0; + RO from v2.2.0; + RS/NO/DK/AE from v3.1.0).
 3. Delete hooks `Coupa E-Invoicing`, `Coupa E-Invoicing Status Sync (CIB)`, `Coupa E-Invoicing Status Sync - Inbox (CIB)` and `Get Barcodes - KSeF PL (CIB)`.
-4. Delete the `E-invoicing Inbox` queue, then the `1. Inbox` workspace.
+4. Delete the `E-invoicing Inbox` queue, then its workspace (`1. Inbox` up to v3.0.0, **[3.1.0]** `Inbox`).
 5. On the Coupa side, stop pointing the enrichment integration at Rossum — there is no longer a queue to receive `invoice_enrichable_documents`.
 
 What remains is a 1.x-shaped deployment — the two baseline queues carrying the full AP flow — on the 2.0 export pipeline.
@@ -222,7 +228,7 @@ What remains is a 1.x-shaped deployment — the two baseline queues carrying the
 
 | Object | Why |
 |---|---|
-| Engine `AP Documents - line level taxation` (56992) | Shared by six queues (eight on v2.1.0, nine from v2.2.0). `rossum_delete_queue` cascade-deletes an engine only when that queue is its **sole** reference, so it survives while any of them remain — and goes with the last one. Deleting the baseline line queue, the Inbox *and* every e-invoicing country queue takes the engine with them (**[3.0.0]** the US queue is not on it). **[3.0.0]** The same holds for `AP Documents - header level taxation` (56991), shared by the header-level template and the US queue. |
+| Engine `AP Documents - line level taxation` (56992) | Shared by six queues (eight on v2.1.0, nine from v2.2.0, thirteen from v3.1.0). `rossum_delete_queue` cascade-deletes an engine only when that queue is its **sole** reference, so it survives while any of them remain — and goes with the last one. Deleting the baseline line queue, the Inbox *and* every e-invoicing country queue takes the engine with them (**[3.0.0]** the US queue is not on it). **[3.0.0]** The same holds for `AP Documents - header level taxation` (56991), shared by the header-level template and the US queue. |
 | The 12 `Coupa Master Data Import` hooks (**[3.0.0]** 13, with `- Invoices`) | Feed every matching cascade on every queue. Dropping a country changes nothing about the master data. |
 | `MDH - Main (CIB)`, `- Payment Terms (CIB)`, `- Tax Codes (CIB)`, `- Coupa Invoice Check (CIB)` | Core matching. All are bound to every AP queue except `MDH - Tax Codes (CIB)`, which is bound to the line-level queue and the country queues only (**[3.0.0]** not to the US queue, which has no tax codes). |
 | The 5 `Export Pipeline` hooks, `Handle Coupa Responses`, both `Export Mapping` hooks | The export chain. |
@@ -231,13 +237,13 @@ What remains is a 1.x-shaped deployment — the two baseline queues carrying the
 
 ### 2.5 Traps
 
-**Ingestion configurations are ordered and country-specific.** `Coupa E-Invoicing` evaluates its configurations in order — six on v2.0.x, eight on v2.1.0, nine from v2.2.0; the first matching `trigger_condition` wins. From v2.0.1 the five UBL and CII configurations (six with RO-CIUS from v2.2.0) test the buyer's country — from v2.3.0 through an ordered resolution, see [8.4](#84-format-coverage) — and the national formats match on a root element only their country uses — KSeF `Faktura`, and on v2.1.0 FatturaPA `FatturaElettronica` and the CFDI 4.0 `Comprobante` — so a document whose buyer country is not a shipped one matches **nothing** and stays in the Inbox unmapped. That is deliberate — visible and unmapped beats silently attributed to the wrong country. Drop a country's configuration when you drop its queue, or its invoices will map and then strand. On **v2.0.0** the CII/France configuration is a catch-all; see [8.4](#84-format-coverage) before assuming a dropped country is really gone.
+**Ingestion configurations are ordered and country-specific.** `Coupa E-Invoicing` evaluates its configurations in order — six on v2.0.x, eight on v2.1.0, nine from v2.2.0, thirteen from v3.1.0; the first matching `trigger_condition` wins. From v2.0.1 the five UBL and CII configurations (six with RO-CIUS from v2.2.0, ten with RS, NO, DK and AE from v3.1.0) test the buyer's country — from v2.3.0 through an ordered resolution, see [8.4](#84-format-coverage) — and the national formats match on a root element only their country uses — KSeF `Faktura`, and on v2.1.0 FatturaPA `FatturaElettronica` and the CFDI 4.0 `Comprobante` — so a document whose buyer country is not a shipped one matches **nothing** and stays in the Inbox unmapped. That is deliberate — visible and unmapped beats silently attributed to the wrong country. Drop a country's configuration when you drop its queue, or its invoices will map and then strand. On **v2.0.0** the CII/France configuration is a catch-all; see [8.4](#84-format-coverage) before assuming a dropped country is really gone.
 
 **An orphaned routing rule is worse than a missing one.** Deleting a country queue but leaving `Move to XX queue` gives you a rule that fires on confirmation and tries to move the annotation into a queue that no longer exists.
 
 **Deletion is asynchronous.** Queue deletes return 202 and can take up to 24 hours. Until one completes, dependent engine and schema deletes return 409 / `engine_attached_to_queues_waiting_for_deletion`. Plan the cleanup as a single pass, not a retry loop.
 
-**The status sync outlives individual countries.** `Coupa E-Invoicing Status Sync (CIB)` is bound to every e-invoicing country queue at once (four on v2.0.x, six on v2.1.0, seven from v2.2.0; **[3.0.0]** still seven — not the US queue). Remove the queue from its `queues` array; delete the hook only when the last country goes.
+**The status sync outlives individual countries.** `Coupa E-Invoicing Status Sync (CIB)` is bound to every e-invoicing country queue at once (four on v2.0.x, six on v2.1.0, seven from v2.2.0; **[3.0.0]** still seven — not the US queue; **[3.1.0]** eleven). Remove the queue from its `queues` array; delete the hook only when the last country goes.
 
 ### 2.6 Verification
 
@@ -257,9 +263,14 @@ Finish by confirming the `Coupa E-Invoicing` hook holds exactly one configuratio
 
 ## 3. Schema Structure
 
-All field IDs below are the `schema_id` values used in formulas, MDH mappings and export templates. The structure is shared by every CIB schema — **[1.x]** the two baseline schemas, **[2.0]** those two plus the four country schemas (six on v2.1.0, seven from v2.2.0; **[3.0.0]** + the US schema, a copy of the header-level one) and the Inbox subset.
+All field IDs below are the `schema_id` values used in formulas, MDH mappings and export templates. The structure is shared by every CIB schema — **[1.x]** the two baseline schemas, **[2.0]** those two plus the four country schemas (six on v2.1.0, seven from v2.2.0; **[3.0.0]** + the US schema, a copy of the header-level one; **[3.1.0]** + RS, NO, DK, AE — twelve) and the Inbox subset.
 
 **Field types**. Every field that MDH writes is `type: enum` with `ui_configuration.type: data` and empty options; MDH fills the options at run time. The formula flags with fixed values — `epd_detected`, `po_backed`, `po_closed`, `backing_document`, `sf_submit_for_approval`, `line_items_present`, `fully_tax_coded`, and up to v2.3.0 `epd_tag`, the `*_tag` fields, `item_po_closed` and `rossum_tag` — are enums with fixed options too. A field created as `string` from these tables breaks MDH. The Type column below has been corrected accordingly.
+
+**[3.1.0] schema differences at a glance:**
+
+- **Three nodes added** to the line-level template, the Inbox and every e-invoicing country schema (not to the header-level template or the US schema): `delivery_number` (3.1) and the hidden `invoice_from_address_json` / `ship_from_address_json` (3.5), all captured with `score_threshold: 0` and engine fields on the line-level engine. The line-level template goes from 260 to 263 nodes, the Inbox from 96 to 99; the header-level template and the US schema stay at 228. Nothing removed, no `schema_id` renamed.
+- **Formulas changed** on every AP schema, header-level included: `item_line_type` / `line_type` (amount lines for documents that are not PO-backed), `item_price_export`, `item_quantity_export`, `item_credit_type` (amount lines recognised by the line type, invoice lines with their sign on the quantity), `item_quantity_calculated`, `item_amount_base_calculated`, `item_total_base_calculated` (a captured 0 counts, negative lines keep their sign) — see 3.13 and 12. The descriptions of the hidden `epd_info`, `service_period_dates_parsed` and `service_period_item_dates_parsed` now say how to switch them to Reasoning.
 
 **[3.0.0] schema differences at a glance** (line-level template; every AP schema got the same change):
 
@@ -293,6 +304,7 @@ All field IDs below are the `schema_id` values used in formulas, MDH mappings an
 | `description_export` | string | Formula | Uses PO line description if matched, else `header_description`. **[2.3.0]** Cut to Coupa's 1550-character limit, ending in ` [truncated]`; earlier releases sent it whole and a longer one failed the export |
 | `code` | string | Captured | Supplier part number |
 | `notes_manual` | string | Manual | Notes field |
+| `delivery_number` **[3.1.0]** | string | Captured | *Delivery Number*, after the delivery date; from the despatch advice reference (BT-16: UBL `DespatchDocumentReference/ID`, and CII) of e-invoices, `score_threshold: 0`, engine field on the line-level engine. Exported as `delivery-number` when set. Not on the header-level schemas |
 
 ### 3.2 Payment Terms Section (`payment_terms_section`)
 
@@ -343,7 +355,7 @@ EPD is **disabled by default** (requires Reasoning Fields / AI credits to enable
 | Field ID | Type | Source | Purpose |
 |----------|------|--------|---------|
 | `recipient_name` | string | Captured | Customer/entity name |
-| `recipient_address` | string | Captured | Customer address |
+| `recipient_address` | string | Captured | Customer address. **[3.1.0]** from e-invoices "street, postal code city[, state], country code" (CFDI: the buyer's postal code) |
 | `recipient_tax_id` | string | Captured | Customer VAT/tax number |
 | `recipient_tax_id_normalized` | string | Formula | `re.sub(r'\W+', '', recipient_tax_id)` |
 | `recipient_search` | string | Manual | Manual search field for customer lookup |
@@ -375,7 +387,7 @@ EPD is **disabled by default** (requires Reasoning Fields / AI credits to enable
 | Field ID | Type | Source | Purpose |
 |----------|------|--------|---------|
 | `sender_name` | string | Captured | Supplier name |
-| `sender_address` | string | Captured | Supplier address |
+| `sender_address` | string | Captured | Supplier address. **[3.1.0]** from e-invoices "street, postal code city[, state], country code", which supplier matching searches too; CFDI: the place of issue's postal code and `MX` |
 | `sender_tax_id` | string | Captured | Supplier VAT/tax number |
 | `sender_tax_id_normalized` | string | Formula | `re.sub(r'\W+', '', sender_tax_id)` |
 | `sender_search` | string | Manual | Manual search for supplier lookup |
@@ -387,6 +399,10 @@ EPD is **disabled by default** (requires Reasoning Fields / AI credits to enable
 | `sender_payment_days_match` | enum | MDH | Default payment days from supplier |
 | `sender_export` | string | Formula | Contract supplier (when `backing_document == "contract"`) > PO line supplier (item level) > PO line supplier (header) > document supplier. **[3.0.0]** an integer id, empty while nothing is matched |
 | `sender_name_export` | string | Formula | Same priority chain for name |
+| `invoice_from_address_json` **[3.1.0]** | string | Captured, hidden | *Invoice From Address (XML)* — the supplier's address from the e-invoice as Coupa address JSON, `{"street1": …, "city": …, "postal-code": …, "country": {"code": …}}` (AE adds the state). Exported as `invoice-from-address` |
+| `ship_from_address_json` **[3.1.0]** | string | Captured, hidden | *Ship From Address (XML)* — the same address, exported as `ship-from-address` |
+
+**[3.1.0] Invoice From / Ship From.** `Coupa E-Invoicing` fills both from the supplier's postal address with the parts Coupa's own mappings read (street, city, postal code, the state for AE, country; RO, RS and AE use Coupa's placeholders for a missing street or postal code). Coupa then uses the supplier address with exactly these parts or adds one. The mapping writes a value only when the address has a street, city, postal code and an ISO 3166-1 country code — Coupa requires them and cannot store an address with another country code. Invoice From is mapped for every format except CFDI (KSeF: Polish suppliers only), Ship From for the UBL formats and CII France, as Coupa does. Both are on the line-level template, the Inbox and the e-invoicing country schemas only; PDFs send neither (the fields stay empty).
 
 **Supplier Export Priority Logic** (`sender_export.py`):
 ```python
@@ -622,6 +638,8 @@ Also available at **line item level** with `service_period_item`, `sp_item_start
 
 PO line service period dates are matched from `period.start-date` and `period.end-date` fields and normalized for comparison.
 
+**[3.1.0] Service period from e-invoices and in Coupa's period fields.** `Coupa E-Invoicing` maps the header `sp_date_start` / `sp_date_end` from the e-invoice's invoice period — UBL `InvoicePeriod/StartDate` / `EndDate`, CII `BillingSpecifiedPeriod`, KSeF `OkresFa` (every configuration except FatturaPA and CFDI). The line service period (`service_period_item_start` / `_end`) is mapped by every configuration except KSeF and CFDI. Both Export Mapping hooks now also send `period-start-date` / `period-end-date`, each only when set: on the invoice header and on the fallback line of a document without line items from `service_period_*_export`, on each line from `sp_item_*_date_export` — next to the `start-date` / `end-date` they already sent. Per the release notes Coupa's invoice API ignores the line `start-date` / `end-date` unless the instance has custom fields of those names.
+
 ### 3.13 Line Items Tuple (`line_items`)
 
 Each line item has these fields (showing key ones):
@@ -632,11 +650,11 @@ Each line item has these fields (showing key ones):
 | `item_description_export` | string | Formula | `item_description` as-is. **[2.3.0]** Cut to 1550 characters, ending in ` [truncated]`. **[3.0.0]** a credit-note line linked to an original line takes the original's description |
 | `item_description_calculated` | string | Formula | Up to v2.3.0: if `po_closed == "true"`, `item_order_id_calculated` (the PO number). Otherwise `item_po_line_description_match`, but only when the header `po_line_description_match` is set (probably a bug), else `item_description` (LINE LEVEL ONLY). Nothing read it; **[3.0.0]** removed |
 | `item_quantity` | number | Captured | Quantity |
-| `item_quantity_calculated` | number | Formula | `abs(qty)` or derived from `total/price`, default 1 |
+| `item_quantity_calculated` | number | Formula | `abs(qty)` or derived from `total/price`, default 1. **[3.1.0]** a captured 0 stays 0 (`is_set`; up to v3.0.0 a 0 was read as missing and became 1) |
 | `item_amount_base` | number | Captured | Unit price (net) |
-| `item_amount_base_calculated` | number | Formula | Complex credit note sign handling + fallback calc (**[3.0.0]** the shared credit-note sign rule, 3.7; empty instead of an error when inputs are missing) |
+| `item_amount_base_calculated` | number | Formula | Complex credit note sign handling + fallback calc (**[3.0.0]** the shared credit-note sign rule, 3.7; empty instead of an error when inputs are missing). **[3.1.0]** a captured unit price of 0 counts as 0 (up to v3.0.0 it was read as missing and the price came out empty) |
 | `item_total_base` | number | Captured | Line total (net) |
-| `item_total_base_calculated` | number | Formula | Credit note sign handling, or `price * qty` (**[3.0.0]** as above) |
+| `item_total_base_calculated` | number | Formula | Credit note sign handling, or `price * qty` (**[3.0.0]** as above). **[3.1.0]** on an invoice without a captured line total, `price * qty` is negative when the captured price or quantity is (e.g. returned deposits, −296 × 0.25) |
 | `item_rate` | number | Captured | Tax rate % (LINE LEVEL ONLY) |
 | `item_rate_calculated` | number | Formula | Derived from captured, or `tax/total*100`, or header rate (LINE LEVEL ONLY). **[3.0.0]** `round(rate, 6)` — up to v2.3.0 rounded to 1 decimal |
 | `item_tax` | number | Captured | Tax amount (LINE LEVEL ONLY) |
@@ -662,9 +680,9 @@ Each line item has these fields (showing key ones):
 | `item_po_line_currency_match` | enum | MDH | Currency from PO line. **[3.0.0]** hidden — shown in the label |
 | `item_po_line_sp_start_date_match` | enum | MDH | PO line service period start |
 | `item_po_line_sp_end_date_match` | enum | MDH | PO line service period end |
-| `item_line_type` | string | Formula | `InvoiceAmountLine` if PO line is `OrderAmountLine`, else `InvoiceQuantityLine`. **[3.0.0]** a linked credit-note line takes the original line's type |
-| `item_quantity_export` | number | Formula | Rounded qty if `InvoiceQuantityLine`, else empty. **[3.0.0]** on a `quantity` or `other` credit the line's sign goes on the quantity |
-| `item_price_export` | number | Formula | Unit price for qty lines, total for amount lines. **[3.0.0]** a `quantity` credit sends the original line's price, an `other` line its own price, both unsigned; a `price` credit keeps the sign on the price |
+| `item_line_type` | string | Formula | `InvoiceAmountLine` if PO line is `OrderAmountLine`, else `InvoiceQuantityLine`. **[3.0.0]** a linked credit-note line takes the original line's type. **[3.1.0]** also `InvoiceAmountLine` on every line of a document that is not PO-backed (`po_backed == 'false'`, contract-backed included), see 12 |
+| `item_quantity_export` | number | Formula | Rounded qty if `InvoiceQuantityLine`, else empty. **[3.0.0]** on a `quantity` or `other` credit the line's sign goes on the quantity. **[3.1.0]** on an invoice too: a negative line gets a negative quantity (up to v3.0.0 the quantity lost its sign and the line went to Coupa positive) |
+| `item_price_export` | number | Formula | Unit price for qty lines, total for amount lines. **[3.0.0]** a `quantity` credit sends the original line's price, an `other` line its own price, both unsigned; a `price` credit keeps the sign on the price. **[3.1.0]** amount lines are recognised by `item_line_type == 'InvoiceAmountLine'` (up to v3.0.0 by the PO line's `OrderAmountLine`); on an invoice the unit price is sent unsigned, the sign being on the quantity |
 | `item_uom_export` | string | Formula | PO line UOM or default `"EA"`. **[3.0.0]** a linked credit-note line takes the original line's UOM first |
 | `item_net_total_coupa` | number | Formula | Up to v2.3.0: Coupa backward calc, `qty * price` (or just price for amount lines). **[3.0.0]** removed — computed inside `coupa_total_calculated` |
 | `item_order_item_number_export` | string | Formula | Up to v2.3.0: PO line number if status allows; the export never used it. **[3.0.0]** removed |
@@ -674,7 +692,7 @@ Each line item has these fields (showing key ones):
 | `item_po_closed` | enum | Formula | Up to v2.3.0: `"true"` if item's PO status in closed/cancelled. **[3.0.0]** removed |
 | `item_original_line_match` **[3.0.0]** | enum | MDH | *Original Line* — the original invoice's line this credit-note line credits (config 12). Visible column, filled on credit notes only |
 | `item_original_line_description_match`, `_type_match`, `_price_match`, `_uom_match`, `_po_line_match` **[3.0.0]** | enum | MDH | Hidden values of the original line; `_po_line_match` is `PO number/PO line number` |
-| `item_credit_type` **[3.0.0]** | string | Formula | Hidden; `quantity` (fewer units at the original price), `price` (the original units at a lower price) or `other` (no original line, or a line charged back); empty on invoices and amount lines. Exported as the line's `adjustment-type` |
+| `item_credit_type` **[3.0.0]** | string | Formula | Hidden; `quantity` (fewer units at the original price), `price` (the original units at a lower price) or `other` (no original line, or a line charged back); empty on invoices and amount lines. Exported as the line's `adjustment-type`. **[3.1.0]** amount lines are recognised by `item_line_type` (up to v3.0.0 by the PO line type), so the lines of a non-PO credit note get none and Coupa treats them as price adjustments |
 
 ### 3.14 Coupa Technical Fields
 
@@ -779,11 +797,14 @@ A credit note is submitted once its original invoice is matched and, when the or
 When `line_items_present == "false"`:
 - Header-level fields `order_item_match` and `tax_code_match` become visible (native rules `ShowHide - Hide Order Item Match (CIB)` / `ShowHide - Hide Tax Code Match (CIB)`, action `show_hide_field`). **[3.0.0]** `order_item_match` only when the document is PO-backed
 - Export uses header fields (`quantity_export`, `price_export`, `uom_export`, `line_type`) to create a single fallback line
+- **[3.1.0]** `line_type` is `InvoiceAmountLine` on a document that is not PO-backed, as its lines would be (12); `quantity_export` still sends 1 there.
 - Up to v2.3.0 `quantity_header_calculated` = 1, `price_export` = `amount_total_base_calculated`. **[3.0.0]** `quantity_export` is 1 itself; on a credit note `quantity_export` / `price_export` follow `credit_type` (a `quantity` credit sends the original line's quantity and price, a `price` credit the original quantity and the net per original unit, an `other` one quantity ±1 and the unsigned net)
 
 ### 3.15 Fields not listed above
 
 **[2.0] The 21 fields added to the line-level schema:** `delivery_date`, `requester_email_xml`, `source_country`, `type_of_receipt`, `cash_accounting_scheme_reference`, `payment_order_number`, `payment_order_reference`, `split_payment_mechanism`, `recipient_electronic_address`, `sender_electronic_address`, `recipient_party_identifier`, `sender_party_identifier`, `credit_reason`, `exchange_rate`, `invoice_misc_charge`, `invoice_rounding_amount`, `invoice_shipping_charge`, `item_tax_description`, `item_tax_exempt`, `item_tax_out_of_scope`, `item_tax_reverse_charge`. The 20 captured ones are engine fields with `pre_trained_field_id: null`. `type_of_receipt` sits in `payment_terms_section` on the line-level schema but in `general_info_section` on the Inbox.
+
+**[3.1.0] Fields from e-invoices:** `delivery_number` (3.1), `invoice_from_address_json` and `ship_from_address_json` (3.5) — captured, `score_threshold: 0`, engine fields on the line-level engine, on the line-level template, the Inbox and the e-invoicing country schemas.
 
 **[2.1.0] CFDI fields** (`cfdi_section`, MX schema visible, Inbox hidden): `series`, `folio_number`, `use_of_invoice`, `form_of_payment`, `payment_method`, `issuance_place`, `confirmation`, `type_of_relationship`. All `string`, captured, `score_threshold: 0.0`, engine fields on the line-level engine with no pretrained seed. Exported as `series`, `folio-number`, `use-of-invoice`, `form-of-payment`, `payment-method`, `issuance-place`, `confirmation`, `type-of-relationship` when non-empty.
 
@@ -793,7 +814,7 @@ When `line_items_present == "false"`:
 
 **Other line-item columns:** `item_order_header_status_match`, `item_po_line_recipient_name_match`, `item_po_line_supplier_name_match`, `sp_item_start_date_text` / `sp_item_end_date_text`, `item_po_line_sp_*_normalized`, `service_period_item_start` / `service_period_item_end`, `service_period_item_dates_parsed`; up to v2.3.0 also `item_po_line_split_billing_match`, `item_order_header_ship_to_addr_match` and `item_po_line_supplier_display_name_match` (**[3.0.0]** removed).
 
-**Per-environment constants:** `coupa_api_base_url` and `oauth_client_id` are formulas that return hard-coded constants and must be overridden per environment (see 14). `country_code` is `''` on the baseline schemas and `'BE'` / `'PL'` / `'FR'` / `'DE'` (**[2.1.0]** + `'IT'` / `'MX'`; **[2.2.0]** + `'RO'`) on the country schemas, and **[3.0.0]** `''` on the US schema too; the export sends it as `override-tax-country`.
+**Per-environment constants:** `coupa_api_base_url` and `oauth_client_id` are formulas that return hard-coded constants and must be overridden per environment (see 14). `country_code` is `''` on the baseline schemas and `'BE'` / `'PL'` / `'FR'` / `'DE'` (**[2.1.0]** + `'IT'` / `'MX'`; **[2.2.0]** + `'RO'`; **[3.1.0]** + `'RS'` / `'NO'` / `'DK'` / `'AE'`) on the country schemas, and **[3.0.0]** `''` on the US schema too; the export sends it as `override-tax-country`.
 
 ---
 
@@ -1101,6 +1122,7 @@ Validation is implemented with **native Rossum Rules** (the `/v1/rules` entity) 
 - **[2.0]** the prefix is dropped, and five rules are added (seven on v2.1.0, eight from v2.2.0) — see 6.4.
 - **[2.3.0]** two common rules are added, `Description Too Long (Line Items)` and `Description Too Long (No Line Items)` — see 6.1.
 - **[3.0.0]** 19 common rules are added (6.5), two line-level rules are renamed (6.2), `Required - Total Amount or Total Without Tax` becomes common, and many trigger conditions and messages change: the sum checks sign credit notes as Coupa gets them, the line-sum checks run only with line items, and the messages use the new labels. 69 baseline rules, 77 in all.
+- **[3.1.0]** four routing rules are added (`Move to RS queue`, `Move to NO queue`, `Move to DK queue`, `Move to AE queue`, see 6.4); the 69 baseline rules change only in their `queues` (+ RS, NO, DK, AE). 81 in all.
 
 How the 48 are scoped:
 
@@ -1187,7 +1209,7 @@ Bound to the header-level queue only (**[3.0.0]** and the US queue).
 | `Subtotal Not Equal to Sum of Item Totals` | warning | yes | `amount_total_base` differs from the sum of `item_total_base`. **[3.0.0]** only with line items, credit notes signed |
 | `Total Amount Less Than Subtotal (Tax Invoice)` | warning | yes | tax invoice and `amount_total < amount_total_base` |
 
-### 6.4 Rules added in 2.0 — 5 rules (7 on v2.1.0, 8 from v2.2.0; unchanged in 3.0.0)
+### 6.4 Rules added in 2.0 — 5 rules (7 on v2.1.0, 8 from v2.2.0; unchanged in 3.0.0; 12 from v3.1.0)
 
 | Rule | Queue | Trigger | Action |
 |---|---|---|---|
@@ -1198,6 +1220,10 @@ Bound to the header-level queue only (**[3.0.0]** and the US queue).
 | `Move to IT queue` **[2.1.0]** | E-invoicing Inbox | `field.source_country == 'IT'` | as above |
 | `Move to MX queue` **[2.1.0]** | E-invoicing Inbox | `field.source_country == 'MX'` | as above |
 | `Move to RO queue` **[2.2.0]** | E-invoicing Inbox | `field.source_country == 'RO'` | as above |
+| `Move to RS queue` **[3.1.0]** | E-invoicing Inbox | `field.source_country == 'RS'` | as above |
+| `Move to NO queue` **[3.1.0]** | E-invoicing Inbox | `field.source_country == 'NO'` | as above |
+| `Move to DK queue` **[3.1.0]** | E-invoicing Inbox | `field.source_country == 'DK'` | as above |
+| `Move to AE queue` **[3.1.0]** | E-invoicing Inbox | `field.source_country == 'AE'` | as above |
 | `KSeF Offline Invoice (PL)` | AP Documents - PL | `field.ksef_offline_invoice == 'true'` | blocking `error` + automation blocker on `ksef_offline_invoice` |
 
 The routing rules are the only rules on the Inbox, and the only rules in CIB whose action is `change_queue` rather than a message. `KSeF Offline Invoice (PL)` is the only country-specific *validation* rule: an invoice issued while the issuer was offline has no KSeF number yet, and the rule blocks confirmation until one is assigned.
@@ -1353,6 +1379,12 @@ The Jinja template produces Coupa invoice JSON. Key structure (up to v2.3.0; **[
 - Each line, and the fallback line of a document without line items, sends `adjustment-type` (`item_credit_type` / `credit_type`) when set, and `contract: {"id": …}` when the document is contract-backed — so Coupa defaults the line coding from the contract. The header still sends the contract too.
 - Line-level mapping only: a tax line with a tax code sends the code's own percentage as `rate` (`item.item_tax_code_rate_match | default(item.item_rate_calculated, true)`; the fallback line of a document without line items `field.tax_code_rate_match | default(field.tax_rate_calculated, true)`). The `true` matters: without it Jinja's `default` replaces only an undefined value, so an empty rate match would send `"rate": ""`. A line without a code sends `item_rate_calculated` (the fallback line `tax_rate_calculated`) as before. Coupa keeps no rate when none is sent, and a VAT code refuses any other rate.
 
+**[3.1.0] What changed in both mappings** (each key only when its field is non-empty):
+- `invoice-from-address` / `ship-from-address` — the address JSON of `invoice_from_address_json` / `ship_from_address_json`, inserted as JSON, not quoted (3.5).
+- `delivery-number` from `delivery_number` (3.1).
+- `period-start-date` / `period-end-date` on the header, on the fallback line and on each line, next to the existing `start-date` / `end-date` (3.12).
+- Unchanged template, changed values: `type`, `price`, `quantity` and `adjustment-type` follow the 3.1.0 line-type and sign formulas (3.13, 12) — a line of a document that is not PO-backed goes out as an `InvoiceAmountLine` with its net as the price and an empty `quantity`; the template still sends its `uom`.
+
 ### 7.4 Header Level Template Differences
 
 - `line-level-taxation: false`
@@ -1360,6 +1392,7 @@ The Jinja template produces Coupa invoice JSON. Key structure (up to v2.3.0; **[
 - Charges as separate fields: `"shipping-amount"`, `"handling-amount"`, `"misc-amount"` (no `invoice-charges`)
 - No per-line tax-lines
 - **[3.0.0]** sends `notes_manual` as `supplier-note` when set, as the line-level mapping does; up to v2.3.0 the header-level mapping did not send the notes
+- **[3.1.0]** gets the same new keys as the line-level mapping, but the header-level schemas (template and US) have no `delivery_number` or address JSON fields, so of those only `period-start-date` / `period-end-date` are ever sent from them
 
 ### 7.5 OAuth Configuration
 
@@ -1449,34 +1482,40 @@ Beyond plain node selection a field mapping can concatenate and normalise (multi
 
 ### 8.4 Format coverage
 
-Six configurations on v2.0.x, eight from v2.1.0, nine from v2.2.0 (**[3.0.0]** still nine, same field counts — the US queue has no e-invoice format), in evaluation order. The buyer-country tests in the table are those of v2.0.1–v2.2.x; **[2.3.0]** replaced them, see below the table.
+Six configurations on v2.0.x, eight from v2.1.0, nine from v2.2.0 (**[3.0.0]** still nine, same field counts — the US queue has no e-invoice format), **[3.1.0]** thirteen, in the evaluation order of v3.1.0: the four new UBL configurations sit between RO-CIUS and the Peppol ones, so up to v3.0.0 FR UBL was #3, BE #4, DE UBL #5, CII DE #6, CII FR #7, FatturaPA #8 and CFDI #9. The buyer-country tests in the table are those of v2.0.1–v2.2.x; **[2.3.0]** replaced them, see below the table.
 
-| # | Format | Root element | Buyer-country test | `source_country` | Fields |
-|---|---|---|---|---|---|
-| 1 | KSeF FA(3) — Polish National e-Invoice System | `Faktura` | — (format is country-specific) | `PL` | 32 |
-| 2 **[2.2.0]** | UBL 2.1 / RO-CIUS (ANAF e-Factura) | `Invoice` or `CreditNote` | `CustomizationID` contains `CIUS-RO`, or `IdentificationCode = RO` | `RO` | 31 |
-| 3 | UBL 2.1 / Peppol BIS 3.0 | `Invoice` or `CreditNote` | `IdentificationCode = FR` | `FR` | 36 |
-| 4 | UBL 2.1 / Peppol BIS 3.0 | `Invoice` or `CreditNote` | `IdentificationCode = BE` | `BE` | 32 |
-| 5 | UBL 2.1 / Peppol BIS 3.0 | `Invoice` or `CreditNote` | `IdentificationCode = DE` | `DE` | 32 |
-| 6 | UN/CEFACT CII — X-Rechnung, ZUGFeRD | `CrossIndustryInvoice` | `CountryID = DE` | `DE` | 30 |
-| 7 | UN/CEFACT CII — Factur-X | `CrossIndustryInvoice` | `CountryID = FR` | `FR` | 35 |
-| 8 **[2.1.0]** | FatturaPA v1.2 — Italy (SDI) | `FatturaElettronica` | — (format is country-specific) | `IT` | 29 |
-| 9 **[2.1.0]** | CFDI 4.0 — Mexico (SAT) | `Comprobante` in namespace `http://www.sat.gob.mx/cfd/4` with `@TipoDeComprobante` `I` or `E` | — (format is country-specific) | `MX` | 29 |
+| # | Format | Root element | Buyer-country test | `source_country` | Fields v2.2.0–v3.0.0 | Fields **[3.1.0]** |
+|---|---|---|---|---|---|---|
+| 1 | KSeF FA(3) — Polish National e-Invoice System | `Faktura` | — (format is country-specific) | `PL` | 32 | 35 |
+| 2 **[2.2.0]** | UBL 2.1 / RO-CIUS (ANAF e-Factura) | `Invoice` or `CreditNote` | `CustomizationID` contains `CIUS-RO`, or `IdentificationCode = RO` | `RO` | 31 | 36 |
+| 3 **[3.1.0]** | UBL 2.1 / SRBDT (SEF e-Faktura) — Serbia | `Invoice` or `CreditNote` | the four signals below; postal `IdentificationCode = RS` last | `RS` | — | 36 |
+| 4 **[3.1.0]** | UBL 2.1 / EHF 3.0 (Peppol BIS Billing 3.0) — Norway | `Invoice` or `CreditNote` | as RS, with `NO` | `NO` | — | 36 |
+| 5 **[3.1.0]** | UBL 2.1 / OIOUBL 2.1, OIOUBL 3, Peppol BIS 3.0 — Denmark | `Invoice` or `CreditNote` | as RS, with `DK` | `DK` | — | 36 |
+| 6 **[3.1.0]** | UBL 2.1 / PINT AE — United Arab Emirates | `Invoice` or `CreditNote` | as RS, with `AE` | `AE` | — | 36 |
+| 7 | UBL 2.1 / Peppol BIS 3.0 | `Invoice` or `CreditNote` | `IdentificationCode = FR` | `FR` | 36 | 41 |
+| 8 | UBL 2.1 / Peppol BIS 3.0 | `Invoice` or `CreditNote` | `IdentificationCode = BE` | `BE` | 32 | 37 |
+| 9 | UBL 2.1 / Peppol BIS 3.0 | `Invoice` or `CreditNote` | `IdentificationCode = DE` | `DE` | 32 | 38 |
+| 10 | UN/CEFACT CII — X-Rechnung, ZUGFeRD | `CrossIndustryInvoice` | `CountryID = DE` | `DE` | 30 | 34 |
+| 11 | UN/CEFACT CII — Factur-X | `CrossIndustryInvoice` | `CountryID = FR` | `FR` | 35 | 40 |
+| 12 **[2.1.0]** | FatturaPA v1.2 — Italy (SDI) | `FatturaElettronica` | — (format is country-specific) | `IT` | 29 | 30 |
+| 13 **[2.1.0]** | CFDI 4.0 — Mexico (SAT) | `Comprobante` in namespace `http://www.sat.gob.mx/cfd/4` with `@TipoDeComprobante` `I` or `E` | — (format is country-specific) | `MX` | 29 | 29 |
 
-The same syntax serves several markets, so the configurations are separated by the buyer's country code — `cac:AccountingCustomerParty/…/cac:Country/cbc:IdentificationCode` for UBL, `BuyerTradeParty/PostalTradeAddress/CountryID` for CII. There is deliberately **no catch-all**: a document whose buyer country is none of the Peppol/CII markets (four; five with RO from v2.2.0) matches nothing and stays in the Inbox unmapped, rather than being silently attributed to a country it did not come from.
+The v2.2.0–v3.0.0 field counts are those of v3.0.0, checked against the release tree; RO-CIUS has existed only since v2.2.0. **[3.1.0]** the existing configurations gained, where the format carries them: `sp_date_start` / `sp_date_end` (all but FatturaPA and CFDI), `invoice_from_address_json` (all but CFDI), `ship_from_address_json` (the UBL ones and CII France), `delivery_number` (the UBL and CII ones), and on Germany UBL `terms` (from `PaymentTerms/Note`). CFDI is unchanged.
 
-**[2.3.0] Buyer-country resolution.** From v2.3.0 every UBL (BE, DE, FR, RO) and CII (DE, FR) configuration takes the buyer's country from the **first** of these signals present on the document:
+The same syntax serves several markets, so the configurations are separated by the buyer's country code — `cac:AccountingCustomerParty/…/cac:Country/cbc:IdentificationCode` for UBL, `BuyerTradeParty/PostalTradeAddress/CountryID` for CII. There is deliberately **no catch-all**: a document whose buyer country is none of the UBL/CII countries (BE, DE, FR; + RO from v2.2.0; + RS, NO, DK, AE from v3.1.0) matches nothing and stays in the Inbox unmapped, rather than being silently attributed to a country it did not come from.
 
-1. **The format ID**: `cbc:CustomizationID` in UBL, `GuidelineSpecifiedDocumentContextParameter/ID` in CII. `xrechnung` → DE, `CIUS-RO` → RO. A document carrying either ID is decided here.
-2. **The buyer's electronic address scheme**: UBL `AccountingCustomerParty/Party/EndpointID/@schemeID`, CII `BuyerTradeParty/URIUniversalCommunication/URIID/@schemeID`. `0204`, `9930` → DE; `0009`, `0002`, `0225`, `9957` → FR; `0208`, `9925` → BE; `9947` → RO.
-3. **The buyer's VAT ID prefix**: the `CompanyID` of the `VAT` `PartyTaxScheme` in UBL, `SpecifiedTaxRegistration/ID[@schemeID='VA']` in CII. `DE`, `FR`, `BE`, `RO`.
+**[2.3.0] Buyer-country resolution.** From v2.3.0 every UBL (BE, DE, FR, RO; **[3.1.0]** + RS, NO, DK, AE) and CII (DE, FR) configuration takes the buyer's country from the **first** of these signals present on the document:
+
+1. **The format ID**: `cbc:CustomizationID` in UBL, `GuidelineSpecifiedDocumentContextParameter/ID` in CII. `xrechnung` → DE, `CIUS-RO` → RO; **[3.1.0]** `mfin.gov.rs` (SEF) → RS, `OIOUBL-2` / `oioubl.dk` → DK, `@ae-` (PINT AE billing and self-billing) → AE. Norway has none: EHF 3.0 uses the Peppol BIS profile. A document carrying one of these IDs is decided here.
+2. **The buyer's electronic address scheme**: UBL `AccountingCustomerParty/Party/EndpointID/@schemeID`, CII `BuyerTradeParty/URIUniversalCommunication/URIID/@schemeID`. `0204`, `9930` → DE; `0009`, `0002`, `0225`, `9957` → FR; `0208`, `9925` → BE; `9947` → RO; **[3.1.0]** `9948` → RS; `0192` → NO; `0184` (CVR), `0198` (SE number), `0096` (P number) → DK; `0235` (UAE TIN) → AE.
+3. **The buyer's VAT ID prefix**: the `CompanyID` of the `VAT` `PartyTaxScheme` in UBL, `SpecifiedTaxRegistration/ID[@schemeID='VA']` in CII. `DE`, `FR`, `BE`, `RO`; **[3.1.0]** `RS`, `NO`, `DK`, and for AE a UAE TRN, which has no country prefix (15 digits, starting with `1` and ending with `03`).
 4. **The postal country**: the v2.0.1–v2.2.x test.
 
-A later signal counts only when no earlier one is present with a recognised value, so an endpoint in a known scheme decides even when the postal country disagrees. When a country queue receives an e-invoice you did not expect, read the four signals in this order.
+A later signal counts only when no earlier one is present with a recognised value, so an endpoint in a known scheme decides even when the postal country disagrees. When a country queue receives an e-invoice you did not expect, read the four signals in this order. **[3.1.0]** every UBL and CII trigger lists the new countries' signals too, so that an earlier signal of RS, NO, DK or AE stops the older configurations from matching on a later one: a UBL invoice with one of them goes to the new country's queue, not by its buyer's postal country.
 
 Field counts are top-level `fields` entries; the two repeating groups (`line_items`, `line_item_charges`) count as one each. **[2.1.0]** every configuration also gained `item_po_line_number` inside `line_items`.
 
-**[3.0.0] UBL credit notes.** In the four UBL configurations (RO, FR, BE, DE) a document with a `CreditNote` root is always a credit note: `document_type` maps `concat(Invoice/InvoiceTypeCode, '381' if the root is CreditNote)` through the code table. Up to v2.3.0 a `CreditNote` root was a credit note only with type code 81, 83, 381, 396 or 532, and any other code made it a `tax_invoice`. An `Invoice` root is mapped by its `InvoiceTypeCode` as before.
+**[3.0.0] UBL credit notes.** In the four UBL configurations (RO, FR, BE, DE; **[3.1.0]** and the RS, NO, DK and AE ones) a document with a `CreditNote` root is always a credit note: `document_type` maps `concat(Invoice/InvoiceTypeCode, '381' if the root is CreditNote)` through the code table. Up to v2.3.0 a `CreditNote` root was a credit note only with type code 81, 83, 381, 396 or 532, and any other code made it a `tax_invoice`. An `Invoice` root is mapped by its `InvoiceTypeCode` as before.
 
 **[2.1.0] What the two national formats need you to know:**
 
@@ -1484,13 +1523,18 @@ Field counts are top-level `fields` entries; the two repeating groups (`line_ite
 - **CFDI 4.0** — the namespace test excludes CFDI 3.3, and the `TipoDeComprobante` test excludes payment (`P`), transfer (`T`) and payroll (`N`) receipts; all of them stay in the Inbox unmapped. `document_id` is the SAT stamp UUID (`TimbreFiscalDigital/@UUID`), not series + folio. `document_type` is `credit_note` for type `E` or a `CfdiRelacionados/@TipoRelacion` of `01`/`03`, built as an intermediate `x`/`xc` string that a `mapping` translates. Addresses are postal codes (`LugarExpedicion`, `DomicilioFiscalReceptor`). `recipient_tax_id` skips the generic foreign RFC `XEXX010101000` and falls back to `NumRegIdTrib`. `@Descuento` becomes one negated `InvoiceMiscCharge` charge line with tax 0; **[3.0.0]** `amount_total_base` is therefore `SubTotal − Descuento` (up to v2.3.0 `SubTotal`, which is before the discount, so a CFDI with a discount got `Total Amount Not Equal to Without Tax + Tax`). `amount_total_tax` is `TotalImpuestosTrasladados` only — withholdings are not mapped. **There is no header `order_id`**: line PO numbers come only from a trading-partner addenda (`Addenda/AddendaLineas/AddendaLinea[@NoIdentificacion = Concepto/@NoIdentificacion]`, attributes `NumeroDeDocumentoDeLaOrdenDeCompra` / `NumeroLineaOrden`), one selector per line position 1–100. An invoice without that addenda reaches the MX queue with no PO number.
 - **[2.3.0] CFDI `credit_reason`**: `TipoRelacion` `03` (*devolución*) → "Credit note for returned goods", `01` → "Credit note for related documents". v2.1.0–v2.2.x had the two codes swapped, and labelled the second one "discounts/rebates/bonuses".
 - **[2.2.0] RO-CIUS** — UBL with Romanian specifics. `notes_manual` is composed in Romanian from the `InvoiceTypeCode` (380 *Factura*, 381 *Nota de creditare*, 383, 384, 386, 389, 751), the PO reference (`OrderReference/ID`, else `PaymentMeans/PaymentID`), the contract and tender references (`ContractDocumentReference`, `OriginatorDocumentReference`), the notes, the payment terms, the supplier contact and the payment means. The Belgian configuration builds `notes_manual` the same way in Dutch, French and German. Each line's `item_tax_description` joins `TaxExemptionReason` with a Romanian text per VAT category (`AE`, `E`, `Z`, `G`, `O`, `K`, `L`, `M`). `order_id` also falls back to `PaymentMeans/PaymentID`, `invoice_rounding_amount` is set only when `PayableRoundingAmount` is non-zero, and the tax ids are stripped of spaces. Unlike BE, it does not map `type_of_receipt`.
+- **[3.1.0] SRBDT (Serbia, SEF e-Faktura)** — aligned with Coupa's RS mapping: Serbian document type labels and tax category texts, the supplier note as Coupa writes it, the date of supply from `TaxPointDate` (else the delivery date), the line description from the item name and description, the line service period from the line's `InvoicePeriod`. The PO number is read as Coupa reads it: from `OrderReference`, else from `PaymentMeans/PaymentID`, which also goes to `payment_order_reference`.
+- **[3.1.0] EHF 3.0 (Norway)** — aligned with Coupa's NO mapping: English document type labels, the supplier note as Coupa writes it; the supplier's tax number as Coupa forms it (a Norwegian VAT number without the `NO` prefix and with `MVA`, else the organisation number with `MVA`), the buyer's from its organisation number (else its VAT number, the same way); zero-rated lines (category `Z`) are tax exempt; the tax description is the exemption reason followed by the category text; the date of supply from the delivery date only; the original invoice of a credit note only for the credit-note type codes.
+- **[3.1.0] Denmark** — one configuration for the three formats Danish suppliers send (OIOUBL 2.1, OIOUBL 3, Peppol BIS 3.0), aligned with Coupa's DK mapping: Danish document type labels, the supplier note as Coupa writes it; the supplier's tax number without spaces, the buyer's from its CVR number (else its VAT or legal-entity number); the requester from the buyer reference; the FIK payment reference (payment means 93) as Coupa forms it; the original invoice of a credit note only for the credit-note type codes. Where Coupa reads only one format's way, CIB reads all three: the line tax rate from the line's tax category or its line tax total; the OIOUBL 2.1 tax categories (`StandardRated`, `ZeroRated`, `ReverseCharge`) as well as the EN 16931 ones (zero-rated and exempt lines are tax exempt); the due date from the payment means when there is no `DueDate`; and the OIOUBL 2.1 net amount as the total less the tax, because OIOUBL 2.1's `TaxExclusiveAmount` is the tax amount.
+- **[3.1.0] PINT AE (United Arab Emirates)** — Peppol PINT, UAE specialisation, aligned with Coupa's AE mapping: English document type labels, the supplier note as Coupa writes it (with the tax exemption reason codes), the date of supply from the tax point date, the credit reason from the discrepancy response's description or reason code, the line tax from the line's VAT amount (`ItemPriceExtension`), the line tax category from the line's tax subtotal or its item, only category `E` tax exempt, and the line service period. Where Coupa's mapping does not fit PINT AE, CIB follows PINT AE: the tax total and the line VAT only in the invoice's currency (an invoice not in AED also states its tax in AED), the original invoice of every credit note (self-billing ones included), labels for the PINT AE document types Coupa does not know (480, 389, 261), and the item description added to the line description only when it differs from the name. The address JSON fields carry the state.
+- **[3.1.0] Fixes in the existing configurations.** The due date of UBL credit notes (and of invoices without `DueDate`) comes from `PaymentMeans/PaymentDueDate`. RO and Germany UBL read the date of supply from `TaxPointDate` first, then `ActualDeliveryDate`, as Coupa does. The CII line unit price (Germany, France) is the line total divided by the billed quantity — up to v3.0.0 Germany subtracted line allowances twice and France ignored them. The supplier note is on one line (RO, RS, AE, France UBL and CII, Germany UBL), Germany UBL maps the payment terms from `PaymentTerms/Note`, and `sender_address` / `recipient_address` read "street, postal code city[, state], country code" (3.4, 3.5).
 - **Lines past 100** get no line-level PO number from FatturaPA or CFDI: their per-line lookups are unrolled to 100 selectors. **[3.0.0]** FatturaPA goes to 500 (XPath 1.0 needs one selector per line number); CFDI stays at 100. Check the KSeF configuration's line selectors before assuming the same limit applies there.
 
 > **v2.0.0 shipped configuration 6 without its country test.** The selector was a bare `/*[local-name()='CrossIndustryInvoice']`, making it a catch-all evaluated after the German one, so in an organisation deployed from v2.0.0 **any CII invoice not identified as German is labelled `FR`**, routed to the French queue, and validated against French expectations. Fixed in **v2.0.1**. Check this selector first when a CII invoice turns up in the wrong country queue, and treat it as a known defect of any org still on v2.0.0.
 
 ### 8.5 The E-invoicing Inbox queue
 
-All e-invoices land in the single **E-invoicing Inbox** (2860788) before reaching a country queue. It is a triage queue, not a processing queue: its schema is an 86-field subset of the 260-field line-level schema (**[2.1.0]** 96 of 261: + the 9-node `cfdi_section` and `item_po_line_number`; **[3.0.0]** still 96, of a 260-node line-level schema again after the 3.0.0 removals and additions) — the header, supplier, customer, amounts, charges and line-item fields the mappings populate, and nothing else. No matching fields, no `recipient_search` / `sender_search`, no EPD section, no export pipeline, and no MDH hook bound to it. It has only three formula fields — the charge tax ones and `oauth_client_id`, whose client id is hard-coded.
+All e-invoices land in the single **E-invoicing Inbox** (2860788) before reaching a country queue. It is a triage queue, not a processing queue: its schema is an 86-field subset of the 260-field line-level schema (**[2.1.0]** 96 of 261: + the 9-node `cfdi_section` and `item_po_line_number`; **[3.0.0]** still 96, of a 260-node line-level schema again after the 3.0.0 removals and additions; **[3.1.0]** 99 of 263, with `delivery_number` and the two address JSON fields) — the header, supplier, customer, amounts, charges and line-item fields the mappings populate, and nothing else. No matching fields, no `recipient_search` / `sender_search`, no EPD section, no export pipeline, and no MDH hook bound to it. It has only three formula fields — the charge tax ones and `oauth_client_id`, whose client id is hard-coded.
 
 The Inbox exists so that one upload target serves every country (keeping the Coupa side simple), the source country is determined from the document rather than the upload target, and a document in an unexpected format is visible in one place instead of failing silently.
 
@@ -1500,7 +1544,7 @@ It is the only queue with `automation_level: always`. In production the Inbox is
 
 ### 8.6 Routing to the country queues
 
-Four rules on the Inbox (six on v2.1.0, seven from v2.2.0; **[3.0.0]** unchanged — no rule routes to the US queue), each firing on `annotation_confirmed`:
+Four rules on the Inbox (six on v2.1.0, seven from v2.2.0; **[3.0.0]** unchanged — no rule routes to the US queue; **[3.1.0]** eleven), each firing on `annotation_confirmed`:
 
 | Rule | Condition | Target |
 |---|---|---|
@@ -1511,6 +1555,10 @@ Four rules on the Inbox (six on v2.1.0, seven from v2.2.0; **[3.0.0]** unchanged
 | Move to IT queue **[2.1.0]** | `field.source_country == 'IT'` | AP Documents - IT |
 | Move to MX queue **[2.1.0]** | `field.source_country == 'MX'` | AP Documents - MX |
 | Move to RO queue **[2.2.0]** | `field.source_country == 'RO'` | AP Documents - RO |
+| Move to RS queue **[3.1.0]** | `field.source_country == 'RS'` | AP Documents - RS |
+| Move to NO queue **[3.1.0]** | `field.source_country == 'NO'` | AP Documents - NO |
+| Move to DK queue **[3.1.0]** | `field.source_country == 'DK'` | AP Documents - DK |
+| Move to AE queue **[3.1.0]** | `field.source_country == 'AE'` | AP Documents - AE |
 
 All of them use `change_queue` with `reimport: true`. Re-import is required because the country schema is far richer than the Inbox schema: on arrival the document is processed from the beginning — values carried over from the Inbox are kept, formula fields are evaluated, and matching against Coupa master data runs for the first time.
 
@@ -1518,21 +1566,25 @@ All of them use `change_queue` with `reimport: true`. Re-import is required beca
 
 ### 8.7 Country schemas
 
-Each country queue has its own schema, derived from the 260-field line-level baseline schema. All of them **add** the hidden `upload_id` and **drop** `source_country` — that field exists only to drive the routing rule, and has done its job by the time the document arrives.
+Each country queue has its own schema, derived from the line-level baseline schema (260 nodes up to v3.0.0, **[3.1.0]** 263). All of them **add** the hidden `upload_id` and **drop** `source_country` — that field exists only to drive the routing rule, and has done its job by the time the document arrives.
 
-| Queue | Fields v2.0.x | Fields v2.1.0 | Fields v2.2.x–v2.3.0 | Fields v3.0.0 | Relative to the line-level baseline |
-|---|---|---|---|---|---|
-| AP Documents - FR | 256 | 257 | 257 | 256 | + `upload_id`; − `source_country`, `invoice_misc_charge`, `invoice_shipping_charge`, `payment_order_number`, `split_payment_mechanism`. Keeps the Peppol `sender`/`recipient_electronic_address` and `…_party_identifier` fields, which Peppol uses for routing and French compliance requires be retained. |
-| AP Documents - PL | 262 | 263 | 263 | 262 | + `upload_id` and a 5-field `ksef_section` (`ksef_offline_invoice`, `barcode_qrcode`, `barcode_qrcode_item`, `transaction_id`, `transaction_date`) — 7 nodes with `upload_id` and the section itself; − `source_country` and the four Peppol party fields. Keeps `split_payment_mechanism`, which Poland needs. `type_of_receipt` becomes an enum (VAT, KOR, ZAL, ROZ, UPR, KOR_ZAL, KOR_ROZ), both mismatch tags are hidden, and the new XML fields have `can_export: true`. |
-| AP Documents - BE | 252 | 253 | 253 | 252 | + `upload_id`; − `source_country`, the four Peppol party fields, `invoice_misc_charge`, `invoice_shipping_charge`, `payment_order_number`, `split_payment_mechanism`. |
-| AP Documents - DE | 252 | 253 | 253 | 252 | identical delta to BE. |
-| AP Documents - IT **[2.1.0]** | — | 254 | 254 | 253 | the BE/DE delta, but **keeps** `split_payment_mechanism` (Italian *scissione dei pagamenti*). |
-| AP Documents - MX **[2.1.0]** | — | 264 | 262 | 261 | the BE/DE delta, plus a `cfdi_section` holding the eight CFDI fields (3.15). v2.1.0 also carried a hidden `barcode_qrcode` multivalue with `barcode_qrcode_item`, the KSeF barcode field. Nothing populated it on MX, because `Get Barcodes - KSeF PL (CIB)` is bound to PL only, and **[2.2.0]** removed it. |
-| AP Documents - RO **[2.2.0]** | — | — | 253 | 252 | identical delta to BE and DE. |
+| Queue | Fields v2.0.x | Fields v2.1.0 | Fields v2.2.x–v2.3.0 | Fields v3.0.0 | Fields v3.1.0 | Relative to the line-level baseline |
+|---|---|---|---|---|---|---|
+| AP Documents - FR | 256 | 257 | 257 | 256 | 259 | + `upload_id`; − `source_country`, `invoice_misc_charge`, `invoice_shipping_charge`, `payment_order_number`, `split_payment_mechanism`. Keeps the Peppol `sender`/`recipient_electronic_address` and `…_party_identifier` fields, which Peppol uses for routing and French compliance requires be retained. |
+| AP Documents - PL | 262 | 263 | 263 | 262 | 265 | + `upload_id` and a 5-field `ksef_section` (`ksef_offline_invoice`, `barcode_qrcode`, `barcode_qrcode_item`, `transaction_id`, `transaction_date`) — 7 nodes with `upload_id` and the section itself; − `source_country` and the four Peppol party fields. Keeps `split_payment_mechanism`, which Poland needs. `type_of_receipt` becomes an enum (VAT, KOR, ZAL, ROZ, UPR, KOR_ZAL, KOR_ROZ), both mismatch tags are hidden, and the new XML fields have `can_export: true`. |
+| AP Documents - BE | 252 | 253 | 253 | 252 | 255 | + `upload_id`; − `source_country`, the four Peppol party fields, `invoice_misc_charge`, `invoice_shipping_charge`, `payment_order_number`, `split_payment_mechanism`. |
+| AP Documents - DE | 252 | 253 | 253 | 252 | 255 | identical delta to BE. |
+| AP Documents - IT **[2.1.0]** | — | 254 | 254 | 253 | 256 | the BE/DE delta, but **keeps** `split_payment_mechanism` (Italian *scissione dei pagamenti*). |
+| AP Documents - MX **[2.1.0]** | — | 264 | 262 | 261 | 264 | the BE/DE delta, plus a `cfdi_section` holding the eight CFDI fields (3.15). v2.1.0 also carried a hidden `barcode_qrcode` multivalue with `barcode_qrcode_item`, the KSeF barcode field. Nothing populated it on MX, because `Get Barcodes - KSeF PL (CIB)` is bound to PL only, and **[2.2.0]** removed it. |
+| AP Documents - RO **[2.2.0]** | — | — | 253 | 252 | 255 | identical delta to BE and DE. |
+| AP Documents - RS **[3.1.0]** | — | — | — | — | 255 | identical delta to BE, DE and RO (the schema is RO's apart from `country_code`). |
+| AP Documents - NO **[3.1.0]** | — | — | — | — | 255 | as RS. |
+| AP Documents - DK **[3.1.0]** | — | — | — | — | 255 | as RS. |
+| AP Documents - AE **[3.1.0]** | — | — | — | — | 255 | as RS. |
 
-The v2.1.0 column differs by one from v2.0.x for the older countries because **[2.1.0]** adds `item_po_line_number` to every schema; the baseline line-level schema goes from 260 to 261. The v3.0.0 column is one lower again because **[3.0.0]** removed 34 nodes from every line-level schema and added 33 (section 3): the baseline line-level schema goes from 261 to 260, and the deltas in the last column are unchanged. The **[3.0.0]** US schema is not in this table: it is the 228-node header-level schema, unchanged (`country_code` `''`, no `upload_id`).
+The v2.1.0 column differs by one from v2.0.x for the older countries because **[2.1.0]** adds `item_po_line_number` to every schema; the baseline line-level schema goes from 260 to 261. The v3.0.0 column is one lower again because **[3.0.0]** removed 34 nodes from every line-level schema and added 33 (section 3): the baseline line-level schema goes from 261 to 260, and the deltas in the last column are unchanged. The v3.1.0 column is three higher than v3.0.0 because **[3.1.0]** added `delivery_number`, `invoice_from_address_json` and `ship_from_address_json` to the line-level template and every e-invoicing country schema (the template goes from 260 to 263); the deltas are unchanged. The **[3.0.0]** US schema is not in this table: it is the 228-node header-level schema, unchanged (`country_code` `''`, no `upload_id`), also in 3.1.0.
 
-All of them also set `country_code` to a constant (`'BE'` / `'PL'` / `'FR'` / `'DE'`, **[2.1.0]** `'IT'` / `'MX'`, **[2.2.0]** `'RO'`; `''` on the baseline schemas) and hide `quantity_export` and `price_export`.
+All of them also set `country_code` to a constant (`'BE'` / `'PL'` / `'FR'` / `'DE'`, **[2.1.0]** `'IT'` / `'MX'`, **[2.2.0]** `'RO'`, **[3.1.0]** `'RS'` / `'NO'` / `'DK'` / `'AE'`; `''` on the baseline schemas) and hide `quantity_export` and `price_export`.
 
 Everything else — every formula, every matching field, every export field — is the baseline schema. That is what makes a country queue a full AP queue and lets PDFs for that country be sent straight to it.
 
@@ -1540,7 +1592,7 @@ Everything else — every formula, every matching field, every export field — 
 
 Coupa owns the invoice record from the moment it receives the e-invoice, so it has to be told what happened in Rossum. Two `function` hooks (python3.12) do this on `annotation_status.changed`, issuing a `PUT` against `api/invoice_enrichable_documents/{upload_id}`:
 
-- `Coupa E-Invoicing Status Sync (CIB)` (1309898) — bound to every e-invoicing country queue (four; six on v2.1.0, seven from v2.2.0; **[3.0.0]** not the US queue).
+- `Coupa E-Invoicing Status Sync (CIB)` (1309898) — bound to every e-invoicing country queue (four; six on v2.1.0, seven from v2.2.0; **[3.0.0]** not the US queue; **[3.1.0]** eleven).
 - `Coupa E-Invoicing Status Sync - Inbox (CIB)` (1309899) — bound to the Inbox.
 
 | Rossum status | Coupa `external_status` | Also sets `status: not_completed` |
@@ -1578,6 +1630,8 @@ The Coupa base URL and OAuth client id are read from the `coupa_api_base_url` an
 **[2.1.0] Mexico.** CFDI 4.0 income and expense receipts only. The `cfdi_section` holds the SAT receipt attributes, exported to Coupa when set. The invoice number is the SAT UUID, and `document_id_manual` copies it (36 characters, inside the 40-character cap) — so `Duplicate Handling (CIB)` compares UUIDs, and the export sends the UUID as Coupa's `invoice-number`, not series + folio. A customer who wants series + folio in Coupa needs a changed `document_id_manual` formula on the MX schema. No Mexico-specific rule or hook.
 
 **[2.2.0] Romania.** RO-CIUS (ANAF e-Factura, UBL) only. Its configuration is evaluated before the Peppol ones, so a `CIUS-RO` document never reaches them. The schema is identical to BE and DE apart from `country_code`. No Romania-specific rule or hook.
+
+**[3.1.0] Serbia, Norway, Denmark, United Arab Emirates.** One UBL configuration each (8.4) — SRBDT (SEF e-Faktura), EHF 3.0, the OIOUBL 2.1 / OIOUBL 3 / Peppol BIS 3.0 trio and PINT AE — evaluated after RO-CIUS and before the Peppol ones, each aligned with Coupa's mapping for that country. The schemas are identical to RO's apart from `country_code`. No country-specific rule or hook.
 
 **[3.0.0] United States.** No e-invoice format: the US queue is a header-level taxation queue for PDFs and other documents received by email or upload (1.2), outside the e-invoicing flow.
 
@@ -1766,19 +1820,29 @@ Tags are Coupa-side labels attached to invoices. **Only two reach Coupa** up to 
 
 ### Invoice Line Type
 - PO line type `OrderAmountLine` → Invoice line type `InvoiceAmountLine`
-- PO line type `OrderQuantityLine` (or no PO) → Invoice line type `InvoiceQuantityLine`
+- PO line type `OrderQuantityLine` (or no PO) → Invoice line type `InvoiceQuantityLine` (up to v3.0.0)
+
+**[3.1.0]** in this order (`item_line_type`; `line_type` for a document without line items):
+1. a credit-note line linked to its original line → the original's type;
+2. PO line `OrderAmountLine` → `InvoiceAmountLine`;
+3. **a document that is not PO-backed** (`po_backed == 'false'` — non-PO and contract-backed documents, invoices and credit notes alike) → `InvoiceAmountLine` on every line;
+4. otherwise → `InvoiceQuantityLine` — including a line of a PO-backed document that has no PO line yet, so the user can still pair it (an unlinked credit-note line stays an `other` credit).
+
+Coupa then gets the line's net as its price, with an empty quantity, and treats a credit-note amount line as a price adjustment. Up to v3.0.0 the lines of a non-PO document went out as quantity lines with the captured quantity and unit price.
 
 ### Export Values by Line Type
 
 | | InvoiceQuantityLine | InvoiceAmountLine |
 |---|---|---|
-| Quantity | `round(item_quantity_calculated, 6)` | Empty (not sent) |
-| Price | `item_amount_base_calculated` (unit price) | `item_total_base_calculated` (total) |
+| Quantity | `round(item_quantity_calculated, 6)`; **[3.1.0]** with the line's sign (a negative invoice line gets a negative quantity) | Empty (`"quantity": ""`) |
+| Price | `item_amount_base_calculated` (unit price); **[3.1.0]** unsigned on invoices | `item_total_base_calculated` (total) |
 | UOM | PO line UOM or `"EA"` | PO line UOM or `"EA"` |
 
 **Header level taxation additional handling** (up to v2.3.0): For `OrderAmountLine`, `item_net_total_coupa` = price only (no quantity multiplication). **[3.0.0]** `item_net_total_coupa` is gone; `coupa_total_calculated` computes each line as `r2(item_quantity_export × item_price_export)`, with an empty quantity counting as 1 — the same result for an amount line, whose quantity is not sent and whose price is the line total. The header fields `quantity_export` / `price_export` are used only for a document without line items (`line_items_present == 'false'`).
 
 **[3.0.0] Credit-note lines** linked to an original line take the original's line type and UOM (and description) before the PO line's, because Coupa links a credit line by description, PO line and unit of measure; the price and quantity sent depend on `item_credit_type` (3.13).
+
+**[3.1.0] Negative lines and zeros on invoices.** A negative line on a tax invoice (returned deposits, −296 × 0.25) was sent to Coupa positive up to v3.0.0: the quantity lost its sign and the price kept the captured one. It now goes out like a credit-note line — the sign on the quantity, the unit price unsigned — and, without a captured line total, `item_total_base_calculated` is negative when the captured price or quantity is. A captured quantity or unit price of `0` was read as missing (quantity 1, empty price); it now counts as 0. Coupa's total then equals the document's, and `Coupa Total Mismatch` no longer fires on such documents.
 
 ### UOM Precision Warning
 Coupa UOMs have configurable decimal precision. If precision is 0 and quantity has decimals, Coupa truncates. Always verify UOM precision settings in Coupa.
@@ -1817,7 +1881,7 @@ Up to v2.3.0:
 1. **Data.** The job `Coupa Master Data Import - Invoices (CIB)` replicates Coupa's invoices with their lines into `invoices_test` every 15 minutes (4.1). Until its first full load finishes — about an hour — nothing can be matched.
 2. **Original invoice.** `MDH - Main` config 11 matches `original_invoice_match` on credit notes only: on the credit note's PO first, then the same supplier and chart of accounts, by number + date, number + total, number, total; failing that it lists the PO's or the supplier's newest invoices to pick from (5.2). `Credit Note Fields (CIB)` shows the field.
 3. **Original lines.** Config 12 matches each line's `item_original_line_match` on the same PO line (price, then description, then a pick list); config 13 the one line of a credit note without line items (`original_line_match`).
-4. **Export.** `original-invoice-number` / `original-invoice-date` take the matched original's values; a linked line takes the original's description, UOM and type, and each line is sent as a **quantity credit** (−quantity at the original price), a **price credit** (the line's own quantity at −price; without line items the original line's quantity at the credited net per original unit) or **`other`** (no original line, or a line charged back), with `adjustment-type` (`item_credit_type`; `credit_type` without line items). The gross total goes out with the credit note's sign (`amount_total_export`). `is-credit-note` is still sent; `document-type` is not.
+4. **Export.** `original-invoice-number` / `original-invoice-date` take the matched original's values; a linked line takes the original's description, UOM and type, and each line is sent as a **quantity credit** (−quantity at the original price), a **price credit** (the line's own quantity at −price; without line items the original line's quantity at the credited net per original unit) or **`other`** (no original line, or a line charged back), with `adjustment-type` (`item_credit_type`; `credit_type` without line items). The gross total goes out with the credit note's sign (`amount_total_export`). `is-credit-note` is still sent; `document-type` is not. **[3.1.0]** a credit note that is not PO-backed and has no linked original lines sends amount lines (12), which carry no `adjustment-type` and which Coupa treats as price adjustments.
 5. **Submission.** A credit note is submitted under the invoice conditions once the original is matched and, for a PO-backed original, every line has its original line (3.14). Pairing stays optional: without it the credit note is exported as a draft.
 6. **Validation.** The 14 credit-note rules in 6.5 — three of them errors, because Coupa would refuse the credit note: `Credit Note Total Sign` and the two `Original Line On Another PO Line` rules.
 
@@ -2025,7 +2089,7 @@ The `Coupa Total Mismatch` rule fires when `coupa_total_calculated != amount_tot
 - Charges calculation differences
 - Tax calculation differences (especially with multiple tax rates)
 
-**[3.0.0]** `coupa_total_calculated` rounds each line's net and tax half-up to 2 decimals as Coupa does, so a mismatch that remains is real. When it is a tax-rounding difference, `Header Tax Not Equal to Sum of Line Taxes and Charges` fires with it and shows `line_taxes_rounded_total`. Spreading the cents onto the lines so that Coupa lands on the document's total is not in 3.0.0. A negative charge on a credit note is a known cause (3.9).
+**[3.0.0]** `coupa_total_calculated` rounds each line's net and tax half-up to 2 decimals as Coupa does, so a mismatch that remains is real. When it is a tax-rounding difference, `Header Tax Not Equal to Sum of Line Taxes and Charges` fires with it and shows `line_taxes_rounded_total`. Spreading the cents onto the lines so that Coupa lands on the document's total is not in 3.0.0. A negative charge on a credit note is a known cause (3.9). Up to v3.0.0 so was a negative line on a tax invoice, or a captured quantity or unit price of 0; **[3.1.0]** fixed (12).
 
 ---
 
@@ -2055,7 +2119,7 @@ The `Coupa Total Mismatch` rule fires when `coupa_total_calculated != amount_tot
 
 ## 19. Quick Reference — All Hooks
 
-Both release trees hold **33 hook objects** (**[3.0.0]** 34, with `Coupa Master Data Import - Invoices (CIB)`). The 1.x tree's 33rd is the inactive `Export Pipeline - Request Processor` [1090218], an early draft of the 2.0 pipeline, which the deploy tool does not create: a deployed 1.x org has **32** hooks, all active. All 33 are active in 2.0, all 34 in 3.0.0.
+Both release trees hold **33 hook objects** (**[3.0.0]** 34, with `Coupa Master Data Import - Invoices (CIB)`). The 1.x tree's 33rd is the inactive `Export Pipeline - Request Processor` [1090218], an early draft of the 2.0 pipeline, which the deploy tool does not create: a deployed 1.x org has **32** hooks, all active. All 33 are active in 2.0, all 34 in 3.0.0. **[3.1.0]** still 34, all active — no hook added or removed.
 
 The IDs below are **source-org IDs** of the release; a deployed organisation gets new ones. Find hooks by name.
 
@@ -2094,11 +2158,11 @@ The IDs below are **source-org IDs** of the release; a deployed organisation get
 | 1342018 | Export Pipeline - 5. Submit Document (CIB) | function | export | all AP |
 | 1123389 | Handle Coupa Responses (CIB) | function | export | all AP |
 | 1170832 | Coupa E-Invoicing | webhook | upload.created | E-invoicing Inbox |
-| 1309898 | Coupa E-Invoicing Status Sync (CIB) | function | annotation_status.changed | every e-invoicing country queue (4; 6 on v2.1.0; 7 from v2.2.0; not US) |
+| 1309898 | Coupa E-Invoicing Status Sync (CIB) | function | annotation_status.changed | every e-invoicing country queue (4; 6 on v2.1.0; 7 from v2.2.0; 11 from v3.1.0; not US) |
 | 1309899 | Coupa E-Invoicing Status Sync - Inbox (CIB) | function | annotation_status.changed | E-invoicing Inbox |
 | 1157629 | Get Barcodes - KSeF PL (CIB) | function | init | AP Documents - PL |
 
-"all AP" = every AP queue — the baseline line-level and header-level queues plus BE / PL / FR / DE (six), **[2.1.0]** IT / MX (eight), **[2.2.0]** RO (nine) and **[3.0.0]** US (ten) — never the Inbox. No release from v2.1.0 to v2.3.0 adds a hook: the 33 hooks are the same objects, with IT, MX and RO added to their `queues`. **[3.0.0]** adds one, the unbound Invoices import, and binds the US queue to the 24 hooks of the header-level queue. It also replaces the code of the five `Export Pipeline` hooks (7.1) and the three memorization hooks (9.1) with the current Store-template code, and rewrites `Handle Coupa Responses (CIB)` (7.6). The three imports (**[3.0.0]** four, with `- Invoices`) with no queue binding write only to Data Storage; that is not a fault.
+"all AP" = every AP queue — the baseline line-level and header-level queues plus BE / PL / FR / DE (six), **[2.1.0]** IT / MX (eight), **[2.2.0]** RO (nine), **[3.0.0]** US (ten) and **[3.1.0]** RS / NO / DK / AE (fourteen) — never the Inbox. No release from v2.1.0 to v2.3.0 adds a hook: the 33 hooks are the same objects, with IT, MX and RO added to their `queues`. **[3.0.0]** adds one, the unbound Invoices import, and binds the US queue to the 24 hooks of the header-level queue. It also replaces the code of the five `Export Pipeline` hooks (7.1) and the three memorization hooks (9.1) with the current Store-template code, and rewrites `Handle Coupa Responses (CIB)` (7.6). **[3.1.0]** adds no hook either: RS, NO, DK and AE are added to the `queues` of the 26 hooks bound to RO (the line-level and e-invoicing ones; 14 queues for "all AP", 12 for `MDH - Tax Codes` and the line-level Export Mapping, 11 for the status sync). The code changes are comments and descriptions only (`Coupa E-Invoicing Status Sync`, `Metadata Propagator`, the `Export Pipeline - 4` / `- 5` descriptions, `MDH - Main` / `MDH - Tax Codes` notes); the behavioural ones are the `Coupa E-Invoicing` configurations (8.4) and the two Export Mapping templates (7.3). The three imports (**[3.0.0]** four, with `- Invoices`) with no queue binding write only to Data Storage; that is not a fault.
 
 **Note the misspelling** in `Export Mapping - LIne Level Taxation (CIB)` — it is in the shipped object name, so match on it when searching.
 
