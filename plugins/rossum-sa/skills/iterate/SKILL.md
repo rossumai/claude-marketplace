@@ -33,6 +33,7 @@ Before ANY MCP tool or CLI command that **creates, modifies, or deletes** resour
 This applies to:
 - `rossum_refire_annotation`, `rossum_start_annotation`, `rossum_cancel_annotation`, `rossum_validate_content`
 - `rossum_patch_annotation` (status changes, including `confirmed`/`exporting`)
+- `rossum_move_annotation` (queue moves — `reimport=true` discards the document's content)
 - `rossum_confirm_annotation` (fires real export / approval routing — the least reversible op here)
 - `prd2 push` and `prd2 deploy` commands
 
@@ -218,6 +219,22 @@ recompute trigger. Do not reach for `mode="toggle"` for formulas.
 **Proof to demand before believing it worked:** `_refire.updated_datapoints_count > 0`, plus a
 fresh `annotation_content.*` hook-log entry timestamped after the call. Then read the target
 field back and assert the new value. A 200 is not a result.
+
+### Testing on another queue — `rossum_move_annotation`
+
+When the deliverable lives on a **different** queue than the document (a routing target, a
+country queue, a follow-up queue), move the document there with `rossum_move_annotation` — never
+a hand-written `PATCH`. It resolves the target queue's schema and sends it with the move, and it
+refuses `reviewing`/`importing` documents (and asks for `allow_unusual_status=true` on
+confirmed/exported/rejected ones).
+
+- **Plain move** (default) carries content across and does **not** re-evaluate the target
+  schema's formulas — follow it with the soft re-fire above before asserting on any formula
+  field (see `txscript-reference` → *A queue move does NOT recompute formulas*).
+- **`reimport=true`** re-extracts in the target queue and fires `annotation_content.initialize`
+  there — the lever for a target queue's `initialize` hooks, but it **discards** extracted
+  content and human edits, so move a copy, not a document whose corrections matter. Poll
+  `rossum_get_annotation` until it leaves `importing`.
 
 ### Status toggle
 

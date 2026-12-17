@@ -288,6 +288,13 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/audit_logs/retrieve",
+    "operationId": "audit_logs_retrieve",
+    "summary": "Retrieve archived audit logs",
+    "tag": "Audit Log"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/auth/login",
     "operationId": "users_login",
     "summary": "Login",

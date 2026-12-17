@@ -558,7 +558,7 @@ Secret: `sproom_api_token` (Bearer token for the receiving company).
 - `sproom_company_ids` empty → everything the token can see is ingested.
 - Attachments referenced by URI instead of embedded are not downloaded.
 - Upload failed → not acknowledged, retried next run. Acknowledgement failed → reported in the run summary; dedupe stops a second import while the state change is retried.
-- **Move** e-invoice annotations between queues, never copy: a copy loses the e-invoice flag, the `einvoice` relation and the metadata.
+- **Move** e-invoice annotations between queues (`rossum_move_annotation`), never copy: a copy loses the e-invoice flag, the `einvoice` relation and the metadata.
 
 The same pattern — poll the network API, upload with §11.2 metadata, acknowledge after upload, dedupe on an upstream id, recover on Re-extract — fits any other network that offers a pull API.
 

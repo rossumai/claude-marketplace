@@ -584,11 +584,31 @@ The per-entry `detail` envelope differs from the one in a validate response's `m
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
-| GET | `/v1/audit_logs` | List audit logs |
+| GET | `/v1/audit_logs` | List audit logs — `rossum_list_audit_logs` |
+| POST | `/v1/audit_logs/retrieve` | Load archived records so the list can return them — `rossum_retrieve_archived_audit_logs` |
 
-Records include: user, action type (create/update/delete/export), timestamp, affected object, previous/updated values, IP address, session info.
+Admin or organization group admin only, and the feature must be enabled on the org — an admin
+getting `403 permission_denied` on every query means it is off. A non-admin can still read one
+annotation's history (`object_type=annotation` plus that `object_id`).
 
-**Filtering**: date range, user, action type, object type, queue, workspace.
+Each record carries `timestamp`, `username`, `object_type`, `object_id`, `action`, and a
+`content` block with the request's `path`, `method`, `request_id` and `status_code` — **not** the
+values that changed. Live records also carry `source_type` / `source_details`. Records come
+oldest-first.
+
+**Filtering**: `object_type` (required: `document`, `annotation`, `user`), `object_id`, `action`
+(comma-separated), `username`, `timestamp_after` / `timestamp_before`, `recent_only`. The
+documented annotation action is `update-status`, but live records also show `annotation-start`,
+`annotation-cancel` and `update` (a plain `PATCH`) — list unfiltered first when unsure what an
+org records.
+
+**Archived records.** Older records are archived and are not listable until loaded. A query that
+touches unloaded archived records fails with `400` code `archive_not_loaded` (the body carries a
+`retrieve` link); `recent_only=true` skips archived records instead. Loading is
+`POST /audit_logs/retrieve` with the same filters, scoped to an `object_id` or to both timestamps
+at most 31 days apart: it starts a `retrieve_audit_log` task, and once that succeeds the list
+query works. Loaded records stay for 7 days, and each org can hold only a limited volume at
+once — scope retrievals narrowly.
 
 Audit logs cover **runtime** objects only — `document`, `annotation`, `user`. For changes to
 **configuration** objects, use the configuration changelog below.

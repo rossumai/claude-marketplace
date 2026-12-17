@@ -70,6 +70,7 @@
       "rossum_copy_annotation",
       "rossum_get_annotation",
       "rossum_get_annotation_meta",
+      "rossum_move_annotation",
       "rossum_patch_annotation",
       "rossum_refire_annotation"
     ]
@@ -88,6 +89,13 @@
     "summary": "List audit logs",
     "tools": [
       "rossum_list_audit_logs"
+    ]
+  },
+  "POST /audit_logs/retrieve": {
+    "decision": "covered",
+    "summary": "Retrieve archived audit logs",
+    "tools": [
+      "rossum_retrieve_archived_audit_logs"
     ]
   },
   "GET /auth/user": {
@@ -246,6 +254,7 @@
     "decision": "covered",
     "summary": "Partial update annotation",
     "tools": [
+      "rossum_move_annotation",
       "rossum_patch_annotation",
       "rossum_refire_annotation"
     ]
