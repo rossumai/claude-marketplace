@@ -3970,3 +3970,50 @@ def test_retrieve_archived_audit_logs_reports_unfinished_task(monkeypatch):
                                              "poll_timeout": 0}, task_status="running")
     out = emitted_payload(emitted)
     assert out["status"] == "running" and "rossum_get_task" in out["note"]
+
+
+# --- review follow-ups ---
+
+@pytest.mark.parametrize("ref", ["https://api.elis.rossum.ai/v1/queues/20",
+                                 "https://ELIS.rossum.ai:443/api/v1/queues/20"])
+def test_move_annotation_accepts_same_org_url_in_other_spellings(monkeypatch, ref):
+    # base_url is stored normalised (api. prefix and :443 dropped); a queue URL written
+    # the other way, e.g. in a prd2 queue.json, is the same org and must be accepted
+    _, _, status_calls, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": ref})
+    assert status_calls == [f"{BASE}/api/v1/queues/20"]
+    assert len(patches) == 1
+
+
+@pytest.mark.parametrize("ref", ["0", "²", 0])
+def test_move_annotation_rejects_non_positive_or_non_ascii_ids(monkeypatch, ref):
+    fake, emitted, status_calls, _ = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": ref})
+    assert fake.calls == [] and status_calls == []
+    _error_text(emitted)
+
+
+def test_move_annotation_warns_on_plain_move_from_failed_import(monkeypatch):
+    _, emitted, _, _ = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20},
+        source={"status": "failed_import"})
+    note = emitted_payload(emitted)["note"]
+    assert "never extracted" in note and "reimport=true" in note
+
+    _, emitted, _, _ = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20, "reimport": True},
+        source={"status": "failed_import"})
+    assert "never extracted" not in emitted_payload(emitted)["note"]
+
+
+def test_retrieve_archived_audit_logs_object_id_skips_local_span_cap(monkeypatch):
+    fake, emitted = _run_retrieve(monkeypatch, {
+        "object_type": "annotation", "object_id": 5,
+        "timestamp_after": "2026-01-01T00:00:00Z", "timestamp_before": "2026-06-01T00:00:00Z"})
+    assert fake.calls[0]["method"] == "POST"        # the API judges the range, not us
+    assert emitted_payload(emitted)["status"] == "succeeded"
+
+
+@pytest.mark.parametrize("value,expected", [(None, 120), (0, 0), (-5, 0), (30, 30), (10**6, 600)])
+def test_bounded_poll_timeout(value, expected):
+    assert server._bounded_poll_timeout(value, default=120) == expected

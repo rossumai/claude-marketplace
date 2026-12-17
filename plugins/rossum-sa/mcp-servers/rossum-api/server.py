@@ -3066,6 +3066,17 @@ def handle_list_audit_logs(request_id, arguments):
         tool_result(request_id, json.dumps({"total": len(results), "results": results}, indent=2))
 
 
+_POLL_TIMEOUT_CAP_S = 600  # the stdio server is single-threaded: never hold it longer
+
+
+def _bounded_poll_timeout(value, *, default):
+    """A caller's poll budget in seconds: None -> default, 0 honoured (one look, no wait),
+    negatives -> 0, anything above the cap clamped to it."""
+    if value is None:
+        return default
+    return max(0, min(int(value), _POLL_TIMEOUT_CAP_S))
+
+
 _AUDIT_LOG_FILTERS = ("object_id", "action", "username", "timestamp_after", "timestamp_before")
 _AUDIT_RETRIEVE_MAX_DAYS = 31
 
@@ -3090,7 +3101,7 @@ def _parse_iso_datetime(value):
     "Starts an asynchronous retrieve_audit_log task and polls it; once it succeeds, call "
     "rossum_list_audit_logs again with the same filters. Admin or organization group admin "
     "only. SCOPE: give object_id, or both timestamp_after and timestamp_before at most 31 days "
-    "apart (the API's limit); only object_type, object_id and the two timestamps decide what "
+    "apart when there is no object_id (the API's limit); only object_type, object_id and the two timestamps decide what "
     "is loaded. COST: loaded records stay listable for 7 days, and each organization may hold "
     "only a limited volume of loaded archive at once — a broad retrieval can block later ones "
     "until it expires, so scope it as narrowly as the question allows. This loads data into "
@@ -3121,7 +3132,7 @@ def _parse_iso_datetime(value):
             },
             "poll_timeout": {
                 "type": "integer",
-                "description": "Seconds to wait for the task to finish (default 120).",
+                "description": "Seconds to wait for the task to finish (default 120, max 600; 0 = look once).",
             },
         },
         "additionalProperties": False,
@@ -3147,7 +3158,9 @@ def handle_retrieve_archived_audit_logs(request_id, arguments):
             tool_result(request_id, f"{name} {value!r} is not an ISO 8601 date-time.",
                         is_error=True)
             return
-    if after and before:
+    if after and before and arguments.get("object_id") is None:
+        # The 31-day cap is what makes a timestamp-only retrieval scoped; with an object_id
+        # the object is the scope, so the API is left to judge the range.
         span = _parse_iso_datetime(before) - _parse_iso_datetime(after)
         if span.total_seconds() <= 0:
             tool_result(request_id, "timestamp_before must be later than timestamp_after.",
@@ -3181,7 +3194,7 @@ def handle_retrieve_archived_audit_logs(request_id, arguments):
     task = _poll_until(
         lambda: _http_request(request_id, f"{task_url}?no_redirect=true"),
         lambda t: t.get("status") in ("succeeded", "failed"),
-        timeout=int(arguments.get("poll_timeout") or 120),
+        timeout=_bounded_poll_timeout(arguments.get("poll_timeout"), default=120),
     )
     if task is None:
         return
@@ -7484,18 +7497,21 @@ def _parse_queue_ref(value, base_url):
     if not isinstance(value, str) or not value.strip():
         return None, "target_queue must be a queue id or a queue URL."
     text = value.strip()
-    if text.isdigit():
-        return int(text), None
+    if text.isascii() and text.isdigit():
+        return (int(text), None) if int(text) > 0 else (None, "target_queue must be a positive id.")
     parsed = urlparse(text)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         return None, (f"target_queue {value!r} is neither a queue id nor a queue URL "
                       "(expected e.g. 1234 or https://<org>/api/v1/queues/1234).")
     parts = [p for p in parsed.path.split("/") if p]
-    if len(parts) < 2 or parts[-2] != "queues" or not parts[-1].isdigit():
+    if (len(parts) < 2 or parts[-2] != "queues"
+            or not (parts[-1].isascii() and parts[-1].isdigit())):
         return None, (f"target_queue {value!r} is not a queue URL — expected a path "
                       "ending in /queues/<id>.")
+    # base_url went through _validate_base_url (api. prefix dropped, api->app rewrite,
+    # default port dropped), so normalise the caller's origin the same way before comparing.
     connected_host = urlparse(base_url).netloc
-    if parsed.netloc != connected_host:
+    if _validate_base_url(f"{parsed.scheme}://{parsed.netloc}") != base_url:
         return None, (f"target_queue {value!r} is on host {parsed.netloc!r}, but this "
                       f"session is connected to {connected_host!r}. A queue URL from another "
                       "environment would move the annotation into whichever local queue "
@@ -7530,7 +7546,9 @@ _MOVE_SCOPE_HINT = (
     "in_workflow. Moves from to_review, postponed and failed_import freely. Moves from "
     "confirmed, exported, failed_export or rejected are unusual (the document already left "
     "review) and need allow_unusual_status=true — e.g. a Router-style follow-up queue that "
-    "takes exported documents. PERMISSIONS: a queue-scoped user can only move into queues they "
+    "takes exported documents. The status check is best-effort, not atomic with the move: a "
+    "reviewer opening the document in between is not caught. PERMISSIONS: a queue-scoped "
+    "user can only move into queues they "
     "are assigned to; an out-of-scope target fails as 'Invalid hyperlink' / 404, not 403. "
     "This is a write operation.",
     {
@@ -7710,6 +7728,10 @@ def handle_move_annotation(request_id, arguments):
             "the source queue's values. Run rossum_refire_annotation mode='validate' to "
             "recompute them on the target schema."
         )
+    if status == "failed_import" and not reimport:
+        note += (" WARNING: it was 'failed_import', so it never extracted — it now sits in "
+                 f"queue {queue_id} without extracted content and no import retry. Move it "
+                 "again with reimport=true to run the import in this queue.")
     out = {
         "annotation_id": result.get("id", annotation_id),
         "status": result.get("status"),
