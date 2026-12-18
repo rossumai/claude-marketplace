@@ -2,7 +2,7 @@
 
 Turn Claude into a Rossum implementation partner — audit hooks, analyze schemas, query Data Storage, upgrade extensions, and generate SOWs, all from your terminal.
 
-20 skills · 19 reference packs · 93 MCP tools — [Claude Code plugin marketplace](https://code.claude.com/docs/en/plugin-marketplaces) for Rossum.ai.
+20 skills · 19 reference packs · 95 MCP tools — [Claude Code plugin marketplace](https://code.claude.com/docs/en/plugin-marketplaces) for Rossum.ai.
 
 <!-- TODO: add a terminal demo GIF here (e.g. invoice extraction or hook audit) -->
 
@@ -285,6 +285,7 @@ The MCP server starts automatically when `rossum-sa` is enabled. Write and destr
 | `rossum_get_annotation_content` | Raw content tree (extracted data) — use when you need the unprojected nested structure; `schema_ids` returns only the named datapoints/tables |
 | `rossum_patch_annotation` | ✏️ Update annotation status, metadata or `training_enabled` (confirm, reject, export, exclude from training). `metadata` is read-modify-write merged at the top level by default (the API itself replaces the whole dict) — pass `merge=false` for a raw replace |
 | `rossum_copy_annotation` | ✏️ Copy an annotation (`POST /copy`) into a queue (`target_queue` required) — training copies, throwaway probes, duplicate handling. Carries metadata, content, positions, image and `confirmed_at`/`confirmed_by`; drops relations, document_relations and labels. Cross-queue you get the target schema (`target_status=importing`, which re-extracts) or the original content, not both — warns when it detects the hybrid |
+| `rossum_move_annotation` | ✏️ Move an annotation to another queue (id or URL) — resolves and sends the target queue's schema, refuses `reviewing`/`importing`, needs `allow_unusual_status` for confirmed/exported/rejected. Plain move keeps content (formulas not re-evaluated); `reimport=true` re-extracts in the target queue, discarding content and human edits |
 | `rossum_start_annotation` | ✏️ Start a review session (transitions to `reviewing`, locks to caller) |
 | `rossum_cancel_annotation` | ✏️ Cancel a review session (releases the lock) |
 | `rossum_confirm_annotation` | ⚠️ Confirm an annotation (`POST /confirm`) — transitions to exported/exporting/confirmed and FIRES THE EXPORT |
@@ -309,7 +310,8 @@ The MCP server starts automatically when `rossum-sa` is enabled. Write and destr
 | `rossum_list_users` | List organization users |
 | `rossum_create_user` | ✏️ Create a new user in the organization |
 | `rossum_patch_user` | ✏️ Update a user — assign queues, change role (groups), rename, or deactivate (`is_active=false`); queue/group lists replace, not add |
-| `rossum_list_audit_logs` | Query audit logs (admin only) |
+| `rossum_list_audit_logs` | Query audit logs (admin only) — filter by object, action, username and time range; reports `archive_not_loaded` plainly (`recent_only=true` skips archived records) |
+| `rossum_retrieve_archived_audit_logs` | ✏️ Load archived audit-log records (`POST /audit_logs/retrieve`) so the list can return them — scoped to an object or ≤31 days, polls the task; loaded records stay for 7 days and count against the org's limit |
 | `rossum_list_configuration_changelog` | Config version history for hooks/schemas/queues/rules/templates/triggers/workspaces — who changed what, when (admin only) |
 
 #### Data Storage

@@ -3660,3 +3660,360 @@ def test_get_hook_stays_read_only_with_out_file_path():
     tool = server.TOOLS["rossum_get_hook"]
     assert "out_file_path" in tool["inputSchema"]["properties"]
     assert tool["annotations"] == server._READ_ONLY
+
+
+# --- rossum_move_annotation ---
+# Verified live: a plain move PATCHes queue + schema + status (the API does not retarget
+# the schema on this path), keeps content and does not re-evaluate formulas; a re-import
+# move adds the Re-extract keys (status importing, rir_poll_id null, messages []).
+
+_MOVE_SOURCE = {
+    "id": 77, "status": "to_review",
+    "queue": f"{BASE}/api/v1/queues/10", "schema": f"{BASE}/api/v1/schemas/100",
+}
+_MOVE_TARGET_QUEUE = {
+    "id": 20, "url": f"{BASE}/api/v1/queues/20", "schema": f"{BASE}/api/v1/schemas/200",
+}
+
+
+def _run_move(monkeypatch, args, *, source=None, queue=(200, _MOVE_TARGET_QUEUE),
+              patch=None):
+    """Drive rossum_move_annotation: the annotation read and the PATCH go through
+    _http_request (FakeHTTP), the status-aware queue read through _http_request_status.
+    `patch` overrides the PATCH response; None from it means the call errored."""
+    source = dict(_MOVE_SOURCE, **(source or {}))
+    queue_calls = []
+
+    def fake_status(url, *, method="GET", body=None):
+        queue_calls.append(url)
+        return queue
+
+    def responder(url, method, body):
+        if not url.endswith("/annotations/77"):
+            return None
+        if method == "PATCH":
+            if patch is not None:
+                return patch(body)
+            return {"id": 77, "status": body["status"], "queue": body["queue"],
+                    "schema": body["schema"], "modifier": f"{BASE}/api/v1/users/9",
+                    "modified_at": "2026-12-17T10:00:00Z"}
+        return source
+
+    monkeypatch.setattr(server, "_http_request_status", fake_status)
+    fake, emitted = run_handler(monkeypatch, "rossum_move_annotation", args, responder)
+    patches = [c for c in fake.calls if c["method"] == "PATCH"]
+    return fake, emitted, queue_calls, patches
+
+
+def _error_text(emitted):
+    res = emitted[-1]["result"]
+    assert res.get("isError"), res
+    return res["content"][0]["text"]
+
+
+def test_move_annotation_is_a_write_tool():
+    assert server.TOOLS["rossum_move_annotation"]["annotations"] == server._WRITE
+
+
+def test_move_annotation_plain_body_resolves_target_schema(monkeypatch):
+    _, emitted, status_calls, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20})
+    assert status_calls == [f"{BASE}/api/v1/queues/20"]            # schema resolved first
+    assert [(c["url"], c["body"]) for c in patches] == [(
+        f"{BASE}/api/v1/annotations/77",
+        {"queue": f"{BASE}/api/v1/queues/20",
+         "schema": f"{BASE}/api/v1/schemas/200", "status": "to_review"},
+    )]
+    out = emitted_payload(emitted)
+    assert (out["status"], out["queue_id"], out["schema_id"], out["modifier_id"]) == (
+        "to_review", 20, 200, 9)
+    assert out["previous"] == {"status": "to_review", "queue_id": 10, "schema_id": 100}
+    assert out["reimport"] is False
+    assert "did NOT re-evaluate" in out["note"]
+
+
+def test_move_annotation_plain_honours_target_status(monkeypatch):
+    _, _, _, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20, "target_status": "postponed"})
+    assert patches[0]["body"]["status"] == "postponed"
+
+
+def test_move_annotation_reimport_body(monkeypatch):
+    _, emitted, _, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20, "reimport": True})
+    assert patches[0]["body"] == {
+        "queue": f"{BASE}/api/v1/queues/20", "schema": f"{BASE}/api/v1/schemas/200",
+        "status": "importing", "rir_poll_id": None, "messages": [],
+    }
+    out = emitted_payload(emitted)
+    assert out["reimport"] is True and out["status"] == "importing"
+    assert "DISCARDED" in out["note"] and "initialize" in out["note"]
+
+
+def test_move_annotation_reimport_rejects_target_status(monkeypatch):
+    fake, emitted, status_calls, _ = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20, "reimport": True,
+                      "target_status": "to_review"})
+    assert fake.calls == [] and status_calls == []
+    assert "reimport" in _error_text(emitted)
+
+
+@pytest.mark.parametrize("ref", [20, "20", f"{BASE}/api/v1/queues/20",
+                                 f"{BASE}/api/v1/queues/20/"])
+def test_move_annotation_accepts_id_or_url(monkeypatch, ref):
+    _, _, status_calls, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": ref})
+    assert status_calls == [f"{BASE}/api/v1/queues/20"]
+    assert patches[0]["body"]["queue"] == f"{BASE}/api/v1/queues/20"
+
+
+@pytest.mark.parametrize("ref,fragment", [
+    ("https://other.rossum.app/api/v1/queues/20", "another environment"),
+    (f"{BASE}/api/v1/schemas/20", "not a queue URL"),
+    ("inbox", "neither a queue id"),
+    (True, "boolean"),
+])
+def test_move_annotation_rejects_bad_queue_refs(monkeypatch, ref, fragment):
+    fake, emitted, status_calls, _ = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": ref})
+    assert fake.calls == [] and status_calls == []      # nothing read, nothing written
+    assert fragment in _error_text(emitted)
+
+
+@pytest.mark.parametrize("status", ["reviewing", "importing", "created", "exporting",
+                                    "in_workflow", "deleted"])
+def test_move_annotation_refuses_busy_statuses(monkeypatch, status):
+    _, emitted, status_calls, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20,
+                      "allow_unusual_status": True},   # the override must not unlock these
+        source={"status": status})
+    assert patches == [] and status_calls == []
+    assert f"'{status}'" in _error_text(emitted)
+
+
+@pytest.mark.parametrize("status", ["postponed", "failed_import"])
+def test_move_annotation_allows_safe_statuses(monkeypatch, status):
+    _, emitted, _, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20}, source={"status": status})
+    assert len(patches) == 1
+    assert emitted_payload(emitted)["previous"]["status"] == status
+
+
+@pytest.mark.parametrize("status", ["confirmed", "exported", "failed_export", "rejected"])
+def test_move_annotation_unusual_statuses_need_override(monkeypatch, status):
+    _, emitted, _, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20}, source={"status": status})
+    assert patches == []
+    assert "allow_unusual_status" in _error_text(emitted)
+
+    _, emitted, _, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20, "allow_unusual_status": True},
+        source={"status": status})
+    assert len(patches) == 1
+    assert emitted_payload(emitted)["previous"]["status"] == status
+
+
+def test_move_annotation_same_queue_same_schema_is_a_noop(monkeypatch):
+    queue = (200, {"url": f"{BASE}/api/v1/queues/10", "schema": f"{BASE}/api/v1/schemas/100"})
+    _, emitted, _, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 10}, queue=queue)
+    assert patches == []
+    assert "nothing to move" in _error_text(emitted)
+
+    _, emitted, _, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 10, "reimport": True}, queue=queue)
+    assert patches == []
+    assert "mode='reextract'" in _error_text(emitted)
+
+
+def test_move_annotation_same_queue_realigns_foreign_schema(monkeypatch):
+    # e.g. a cross-queue copy left the annotation on its source's schema
+    queue = (200, {"url": f"{BASE}/api/v1/queues/10", "schema": f"{BASE}/api/v1/schemas/111"})
+    _, _, _, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 10}, queue=queue)
+    assert patches[0]["body"]["schema"] == f"{BASE}/api/v1/schemas/111"
+
+
+def test_move_annotation_invisible_queue_gets_scope_hint(monkeypatch):
+    # a queue-scoped token sees an out-of-scope queue as nonexistent
+    _, emitted, _, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20}, queue=(404, {"detail": "x"}))
+    assert patches == []
+    assert "user.queues" in _error_text(emitted)
+
+
+def test_move_annotation_queue_read_failure_does_not_patch(monkeypatch):
+    _, emitted, _, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20}, queue=(503, "bad gateway"))
+    assert patches == []
+    assert "HTTP 503" in _error_text(emitted)
+
+
+def test_move_annotation_patch_error_is_not_reported_as_success(monkeypatch):
+    # _http_request emits the API error itself and returns None
+    _, emitted, _, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20}, patch=lambda body: None)
+    assert len(patches) == 1
+    assert emitted == []          # FakeHTTP stands in for the emitter; no success payload
+
+
+# --- audit logs: filters, archive_not_loaded, archive retrieval ---
+
+def _run_audit_list(monkeypatch, args, first_page):
+    status_urls = []
+
+    def fake_status(url, *, method="GET", body=None):
+        status_urls.append(url)
+        return first_page
+
+    monkeypatch.setattr(server, "_http_request_status", fake_status)
+    fake, emitted = run_handler(monkeypatch, "rossum_list_audit_logs", args,
+                                lambda url, method, body: None)
+    return fake, emitted, status_urls
+
+
+def test_list_audit_logs_passes_filters_and_reuses_first_page(monkeypatch):
+    page = (200, {"pagination": {"next": None, "total": 1},
+                  "results": [{"object_id": 5, "action": "update-status"}]})
+    fake, emitted, urls = _run_audit_list(monkeypatch, {
+        "object_type": "annotation", "object_id": 5, "action": "update-status",
+        "username": "a@b.c", "timestamp_after": "2026-01-01T00:00:00Z",
+        "timestamp_before": "2026-01-31T00:00:00Z", "recent_only": True}, page)
+    q = urls[0].split("?", 1)[1]
+    for part in ("object_type=annotation", "object_id=5", "action=update-status",
+                 "username=a%40b.c", "timestamp_after=2026-01-01T00%3A00%3A00Z",
+                 "recent_only=true"):
+        assert part in q
+    assert fake.calls == []                       # page 1 not fetched a second time
+    assert emitted_payload(emitted)["results"] == [{"object_id": 5, "action": "update-status"}]
+
+
+def test_list_audit_logs_reports_archive_not_loaded(monkeypatch):
+    retrieve = f"{BASE}/api/v1/audit_logs/retrieve?object_type=annotation&object_id=5"
+    fake, emitted, _ = _run_audit_list(monkeypatch, {"object_type": "annotation", "object_id": 5},
+                                       (400, {"code": "archive_not_loaded", "detail": "x",
+                                              "retrieve": retrieve}))
+    text = _error_text(emitted)
+    assert "rossum_retrieve_archived_audit_logs" in text and "recent_only=true" in text
+    assert retrieve in text
+    assert fake.calls == []                       # never paginates past the error
+
+
+def test_list_audit_logs_other_errors_use_standard_ladder(monkeypatch):
+    _, emitted, _ = _run_audit_list(monkeypatch, {"object_type": "user"},
+                                    (403, {"detail": "You do not have permission."}))
+    assert "HTTP 403" in _error_text(emitted)
+
+
+def _run_retrieve(monkeypatch, args, *, task_status="succeeded"):
+    monkeypatch.setattr(server.time, "sleep", lambda s: None)
+    task_url = f"{BASE}/api/v1/tasks/31"
+
+    def responder(url, method, body):
+        if "/audit_logs/retrieve" in url:
+            return {"url": task_url}
+        if url.startswith(task_url):
+            return {"id": 31, "status": task_status, "detail": "limit reached",
+                    "result_url": f"{BASE}/api/v1/audit_logs?object_type=annotation"}
+        return None
+
+    return run_handler(monkeypatch, "rossum_retrieve_archived_audit_logs", args, responder)
+
+
+def test_retrieve_archived_audit_logs_is_a_write_tool():
+    assert server.TOOLS["rossum_retrieve_archived_audit_logs"]["annotations"] == server._WRITE
+
+
+def test_retrieve_archived_audit_logs_posts_scope_and_polls_task(monkeypatch):
+    fake, emitted = _run_retrieve(monkeypatch, {"object_type": "annotation", "object_id": 5})
+    post = fake.calls[0]
+    assert post["method"] == "POST" and post["body"] is None
+    assert post["url"] == f"{BASE}/api/v1/audit_logs/retrieve?object_type=annotation&object_id=5"
+    assert fake.calls[1]["url"] == f"{BASE}/api/v1/tasks/31?no_redirect=true"
+    out = emitted_payload(emitted)
+    assert out["status"] == "succeeded" and out["task_id"] == 31
+    assert "rossum_list_audit_logs" in out["note"]
+
+
+@pytest.mark.parametrize("args,fragment", [
+    ({"object_type": "annotation"}, "Scope the retrieval"),
+    ({"object_type": "user", "timestamp_after": "2026-01-01T00:00:00Z"}, "Scope the retrieval"),
+    ({"object_type": "user", "timestamp_after": "2026-01-01T00:00:00Z",
+      "timestamp_before": "2026-03-01T00:00:00Z"}, "at most 31"),
+    ({"object_type": "user", "timestamp_after": "2026-02-01T00:00:00Z",
+      "timestamp_before": "2026-01-01T00:00:00Z"}, "later than"),
+    ({"object_type": "user", "timestamp_after": "last week",
+      "timestamp_before": "2026-01-01T00:00:00Z"}, "not an ISO 8601"),
+])
+def test_retrieve_archived_audit_logs_validates_scope(monkeypatch, args, fragment):
+    fake, emitted = _run_retrieve(monkeypatch, args)
+    assert fake.calls == []                        # nothing loaded on a bad scope
+    assert fragment in _error_text(emitted)
+
+
+def test_retrieve_archived_audit_logs_accepts_31_day_range(monkeypatch):
+    fake, emitted = _run_retrieve(monkeypatch, {
+        "object_type": "user", "timestamp_after": "2026-01-01T00:00:00Z",
+        "timestamp_before": "2026-02-01T00:00:00Z"})
+    assert fake.calls[0]["method"] == "POST"
+    assert emitted_payload(emitted)["status"] == "succeeded"
+
+
+def test_retrieve_archived_audit_logs_reports_failed_task(monkeypatch):
+    _, emitted = _run_retrieve(monkeypatch, {"object_type": "annotation", "object_id": 5},
+                               task_status="failed")
+    assert "limit reached" in _error_text(emitted)
+
+
+def test_retrieve_archived_audit_logs_reports_unfinished_task(monkeypatch):
+    _, emitted = _run_retrieve(monkeypatch, {"object_type": "annotation", "object_id": 5,
+                                             "poll_timeout": 0}, task_status="running")
+    out = emitted_payload(emitted)
+    assert out["status"] == "running" and "rossum_get_task" in out["note"]
+
+
+# --- review follow-ups ---
+
+@pytest.mark.parametrize("ref", ["https://api.elis.rossum.ai/v1/queues/20",
+                                 "https://ELIS.rossum.ai:443/api/v1/queues/20"])
+def test_move_annotation_accepts_same_org_url_in_other_spellings(monkeypatch, ref):
+    # base_url is stored normalised (api. prefix and :443 dropped); a queue URL written
+    # the other way, e.g. in a prd2 queue.json, is the same org and must be accepted
+    _, _, status_calls, patches = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": ref})
+    assert status_calls == [f"{BASE}/api/v1/queues/20"]
+    assert len(patches) == 1
+
+
+@pytest.mark.parametrize("ref", ["0", "²", 0])
+def test_move_annotation_rejects_non_positive_or_non_ascii_ids(monkeypatch, ref):
+    fake, emitted, status_calls, _ = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": ref})
+    assert fake.calls == [] and status_calls == []
+    _error_text(emitted)
+
+
+def test_move_annotation_warns_on_plain_move_from_failed_import(monkeypatch):
+    _, emitted, _, _ = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20},
+        source={"status": "failed_import"})
+    note = emitted_payload(emitted)["note"]
+    assert "never extracted" in note and "reimport=true" in note
+
+    _, emitted, _, _ = _run_move(
+        monkeypatch, {"annotation_id": 77, "target_queue": 20, "reimport": True},
+        source={"status": "failed_import"})
+    assert "never extracted" not in emitted_payload(emitted)["note"]
+
+
+def test_retrieve_archived_audit_logs_object_id_skips_local_span_cap(monkeypatch):
+    fake, emitted = _run_retrieve(monkeypatch, {
+        "object_type": "annotation", "object_id": 5,
+        "timestamp_after": "2026-01-01T00:00:00Z", "timestamp_before": "2026-06-01T00:00:00Z"})
+    assert fake.calls[0]["method"] == "POST"        # the API judges the range, not us
+    assert emitted_payload(emitted)["status"] == "succeeded"
+
+
+@pytest.mark.parametrize("value,expected", [(None, 120), (0, 0), (-5, 0), (30, 30), (10**6, 600)])
+def test_bounded_poll_timeout(value, expected):
+    assert server._bounded_poll_timeout(value, default=120) == expected

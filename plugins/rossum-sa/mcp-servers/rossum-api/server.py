@@ -232,7 +232,7 @@ def _invalidate_connection():
     _connection_source = None
 
 
-_SERVER_VERSION = "0.53.5"
+_SERVER_VERSION = "0.54.0"
 _USER_AGENT = f"rossum-sa-mcp/{_SERVER_VERSION}"
 _current_tool = None  # name of the in-flight tool; emitted as X-Rossum-MCP-Tool
 
@@ -2965,26 +2965,58 @@ def handle_apply_labels(request_id, arguments):
 
 @_tool(
     "rossum_list_audit_logs",
-    "List audit log entries. Requires admin or organization group admin role AND the audit log "
-    "feature flag enabled on the organization. If this call returns HTTP 403, the feature is "
-    "likely disabled — check rossum_get with path /api/v1/organizations/{id} to verify feature flags. "
-    "Logs are retained for 1 year. Returns up to max_results entries (default 100).",
+    "List audit log entries — runtime actions on documents, annotations and users (who changed "
+    "an annotation's status, who started/cancelled it, user logins and role changes). Requires "
+    "admin or organization group admin role AND the audit log feature enabled on the "
+    "organization; HTTP 403 for an admin usually means the feature is off — check rossum_get "
+    "with path /api/v1/organizations/{id}. A non-admin may still read one annotation's history "
+    "with object_type='annotation' plus that object_id. Records come oldest-first. "
+    "ARCHIVE: older records are archived and are not listable until loaded. A query that "
+    "touches archived records that are not loaded fails with code archive_not_loaded — this "
+    "tool reports that plainly; then either load them with rossum_retrieve_archived_audit_logs "
+    "(same filters) and call this again, or pass recent_only=true to list only the records "
+    "that are immediately available. Returns up to max_results entries (default 100).",
     {
         "type": "object",
         "required": ["object_type"],
         "properties": {
             "object_type": {
                 "type": "string",
+                "enum": ["document", "annotation", "user"],
                 "description": "Object type to query: 'document', 'annotation', or 'user'.",
+            },
+            "object_id": {
+                "type": "integer",
+                "description": "Only records about this object (e.g. one annotation's history).",
             },
             "action": {
                 "type": "string",
                 "description": (
-                    "Filter by action. Allowed values depend on object_type: "
-                    "document: 'create'. "
-                    "annotation: 'update-status'. "
-                    "user: 'create', 'delete', 'purge', 'update', 'destroy', "
-                    "'app_load', 'reset-password', 'change-password'."
+                    "Filter by action, comma-separated for several. Documented values: "
+                    "document: 'create'. annotation: 'update-status'. user: 'create', 'delete', "
+                    "'purge', 'update', 'destroy', 'app_load', 'reset-password', "
+                    "'change-password'. Live annotation records also carry actions the docs do "
+                    "not list, e.g. 'annotation-start', 'annotation-cancel' and 'update' (a plain PATCH) — list without "
+                    "a filter first if unsure what an org records."
+                ),
+            },
+            "username": {
+                "type": "string",
+                "description": "Only records of actions performed by this username.",
+            },
+            "timestamp_after": {
+                "type": "string",
+                "description": "ISO 8601 date-time — only records after it.",
+            },
+            "timestamp_before": {
+                "type": "string",
+                "description": "ISO 8601 date-time — only records before it.",
+            },
+            "recent_only": {
+                "type": "boolean",
+                "description": (
+                    "true: list only records that are immediately available and skip archived "
+                    "ones, so the query never fails with archive_not_loaded."
                 ),
             },
             "max_results": {
@@ -2997,11 +3029,194 @@ def handle_apply_labels(request_id, arguments):
     annotations=_READ_ONLY,
 )
 def handle_list_audit_logs(request_id, arguments):
-    max_results = min(arguments.get("max_results", 100), 1000)
+    base_url, _ = _ensure_connection(request_id)
+    if not base_url:
+        return
+    max_results = min(arguments.get("max_results") or 100, 1000)
     params = [("page_size", min(max_results, 100)), ("object_type", arguments["object_type"])]
-    if "action" in arguments:
-        params.append(("action", arguments["action"]))
-    _rossum_list(request_id, "/api/v1/audit_logs", params, max_results=max_results)
+    for key in _AUDIT_LOG_FILTERS:
+        if arguments.get(key) is not None:
+            params.append((key, arguments[key]))
+    if arguments.get("recent_only") is not None:
+        params.append(("recent_only", "true" if arguments["recent_only"] else "false"))
+    # Page 1 is read status-aware so an archive miss can be told apart from a bad request;
+    # _paginate then continues from it without fetching it twice.
+    code, first = _http_request_status(f"{base_url}/api/v1/audit_logs?{urlencode(params)}")
+    if code == 400 and isinstance(first, dict) and first.get("code") == "archive_not_loaded":
+        tool_result(
+            request_id,
+            "This query touches archived audit-log records that are not loaded "
+            f"(archive_not_loaded: {first.get('detail')}). Either load them with "
+            "rossum_retrieve_archived_audit_logs using the same object_type/object_id/"
+            "timestamp filters (admin only; scope it to an object_id or a range of at most "
+            "31 days) and call this tool again, or pass recent_only=true to list only what "
+            f"is immediately available. Retrieve link from the API: {first.get('retrieve')}",
+            is_error=True,
+        )
+        return
+    if code != 200 or not isinstance(first, dict):
+        _emit_http_error(request_id, code, first)
+        return
+    result = _paginate(
+        request_id, f"{base_url}/api/v1/audit_logs?{urlencode(params)}",
+        max_results=max_results, initial_page=first,
+    )
+    if result is not None:
+        results, _ = result
+        tool_result(request_id, json.dumps({"total": len(results), "results": results}, indent=2))
+
+
+_POLL_TIMEOUT_CAP_S = 600  # the stdio server is single-threaded: never hold it longer
+
+
+def _bounded_poll_timeout(value, *, default):
+    """A caller's poll budget in seconds: None -> default, 0 honoured (one look, no wait),
+    negatives -> 0, anything above the cap clamped to it."""
+    if value is None:
+        return default
+    return max(0, min(int(value), _POLL_TIMEOUT_CAP_S))
+
+
+_AUDIT_LOG_FILTERS = ("object_id", "action", "username", "timestamp_after", "timestamp_before")
+_AUDIT_RETRIEVE_MAX_DAYS = 31
+
+
+def _parse_iso_datetime(value):
+    """Parse an ISO 8601 date-time (a trailing Z allowed) or return None. A naive value is
+    read as UTC so two inputs can always be subtracted."""
+    from datetime import datetime, timezone
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+@_tool(
+    "rossum_retrieve_archived_audit_logs",
+    "Loads archived audit-log records (POST /audit_logs/retrieve) so rossum_list_audit_logs "
+    "can list them — the step to take when rossum_list_audit_logs reports archive_not_loaded. "
+    "Starts an asynchronous retrieve_audit_log task and polls it; once it succeeds, call "
+    "rossum_list_audit_logs again with the same filters. Admin or organization group admin "
+    "only. SCOPE: give object_id, or both timestamp_after and timestamp_before at most 31 days "
+    "apart when there is no object_id (the API's limit); only object_type, object_id and the two timestamps decide what "
+    "is loaded. COST: loaded records stay listable for 7 days, and each organization may hold "
+    "only a limited volume of loaded archive at once — a broad retrieval can block later ones "
+    "until it expires, so scope it as narrowly as the question allows. This loads data into "
+    "the org's live audit log, so it is treated as a write operation.",
+    {
+        "type": "object",
+        "required": ["object_type"],
+        "properties": {
+            "object_type": {
+                "type": "string",
+                "enum": ["document", "annotation", "user"],
+                "description": "Object type whose archived records to load.",
+            },
+            "object_id": {
+                "type": "integer",
+                "description": "Load only this object's archived records (the narrowest scope).",
+            },
+            "timestamp_after": {
+                "type": "string",
+                "description": (
+                    "ISO 8601 date-time. Required together with timestamp_before when "
+                    "object_id is not given; the range may span at most 31 days."
+                ),
+            },
+            "timestamp_before": {
+                "type": "string",
+                "description": "ISO 8601 date-time — the end of the range (see timestamp_after).",
+            },
+            "poll_timeout": {
+                "type": "integer",
+                "description": "Seconds to wait for the task to finish (default 120, max 600; 0 = look once).",
+            },
+        },
+        "additionalProperties": False,
+    },
+    annotations=_WRITE,
+)
+def handle_retrieve_archived_audit_logs(request_id, arguments):
+    base_url, _ = _ensure_connection(request_id)
+    if not base_url:
+        return
+    after, before = arguments.get("timestamp_after"), arguments.get("timestamp_before")
+    if arguments.get("object_id") is None and not (after and before):
+        tool_result(
+            request_id,
+            "Scope the retrieval: give object_id, or both timestamp_after and timestamp_before "
+            f"(at most {_AUDIT_RETRIEVE_MAX_DAYS} days apart). The API refuses an unscoped "
+            "retrieval, and loaded archive counts against a limited per-organization volume.",
+            is_error=True,
+        )
+        return
+    for name, value in (("timestamp_after", after), ("timestamp_before", before)):
+        if value is not None and _parse_iso_datetime(value) is None:
+            tool_result(request_id, f"{name} {value!r} is not an ISO 8601 date-time.",
+                        is_error=True)
+            return
+    if after and before and arguments.get("object_id") is None:
+        # The 31-day cap is what makes a timestamp-only retrieval scoped; with an object_id
+        # the object is the scope, so the API is left to judge the range.
+        span = _parse_iso_datetime(before) - _parse_iso_datetime(after)
+        if span.total_seconds() <= 0:
+            tool_result(request_id, "timestamp_before must be later than timestamp_after.",
+                        is_error=True)
+            return
+        if span.total_seconds() > _AUDIT_RETRIEVE_MAX_DAYS * 86400:
+            tool_result(
+                request_id,
+                f"The range spans {span.days} days; a single retrieval may span at most "
+                f"{_AUDIT_RETRIEVE_MAX_DAYS}. Split it, or narrow it to an object_id.",
+                is_error=True,
+            )
+            return
+    params = [("object_type", arguments["object_type"])]
+    for key in ("object_id", "timestamp_after", "timestamp_before"):
+        if arguments.get(key) is not None:
+            params.append((key, arguments[key]))
+    resp = _http_request(
+        request_id, f"{base_url}/api/v1/audit_logs/retrieve?{urlencode(params)}",
+        method="POST",
+    )
+    if resp is None:
+        return
+    task_url = resp.get("url") if isinstance(resp, dict) else None
+    if not task_url:
+        tool_result(request_id, f"Retrieve response carried no task URL: {resp!r}",
+                    is_error=True)
+        return
+    # ?no_redirect=true: a succeeded task answers 200 with its own body instead of a 303
+    # to the listing, which urllib would follow and lose the status.
+    task = _poll_until(
+        lambda: _http_request(request_id, f"{task_url}?no_redirect=true"),
+        lambda t: t.get("status") in ("succeeded", "failed"),
+        timeout=_bounded_poll_timeout(arguments.get("poll_timeout"), default=120),
+    )
+    if task is None:
+        return
+    status = task.get("status")
+    out = {"task_id": _url_to_id(task_url), "status": status,
+           "result_url": task.get("result_url"), "filters": dict(params)}
+    if status == "failed":
+        tool_result(
+            request_id,
+            f"Retrieve task failed: {task.get('detail') or task.get('code') or task!r}. If it "
+            "names the organization's loaded-archive limit, narrow the scope or wait for "
+            "earlier retrievals to expire (7 days).",
+            is_error=True,
+        )
+        return
+    if status == "succeeded":
+        out["note"] = ("Archived records loaded and listable for 7 days — call "
+                       "rossum_list_audit_logs with the same filters.")
+    else:
+        out["note"] = (f"Task still '{status}' after the poll timeout — check it with "
+                       "rossum_get_task, then call rossum_list_audit_logs with the same filters.")
+    tool_result(request_id, json.dumps(out, indent=2))
 
 
 @_tool(
@@ -7247,6 +7462,291 @@ def handle_copy_annotation(request_id, arguments):
             f"discarding human corrections; if the content matters, copy within queue "
             f"{source_queue} instead."
         )
+    tool_result(request_id, json.dumps(out, indent=2))
+
+
+# Statuses a move is safe from: nobody holds the document, nothing is mid-flight.
+_MOVE_SAFE_STATUSES = ("to_review", "postponed", "failed_import")
+# Statuses a move is legitimate from but unusual: the document already left review.
+# Router-style follow-up queues move exported annotations on purpose, so these are
+# allowed behind an explicit override instead of refused outright.
+_MOVE_UNUSUAL_STATUSES = ("confirmed", "exported", "failed_export", "rejected")
+_MOVE_REFUSAL_REASONS = {
+    "reviewing": "someone has it open (a review session holds the lock) — moving it would "
+                 "pull the document out from under that session. Wait for them to finish, "
+                 "or ask them to close it",
+    "importing": "it is still being imported — extraction is mid-flight. Wait until it "
+                 "settles (rossum_get_annotation) and move it then",
+    "created": "it has not been imported yet. Wait until import settles and move it then",
+    "exporting": "an export is mid-flight. Wait until it settles to exported/failed_export",
+    "in_workflow": "it is inside an approval workflow run — move it only after the run "
+                   "finishes",
+}
+
+
+def _parse_queue_ref(value, base_url):
+    """Return (queue_id, error) for a target queue given as an id or a queue URL.
+
+    A URL must point at /queues/{id} on the connected org's host — a queue URL copied
+    from another environment would otherwise be silently re-pointed at whatever queue
+    shares that id here."""
+    if isinstance(value, bool):
+        return None, "target_queue must be a queue id or a queue URL, not a boolean."
+    if isinstance(value, int):
+        return (value, None) if value > 0 else (None, "target_queue must be a positive id.")
+    if not isinstance(value, str) or not value.strip():
+        return None, "target_queue must be a queue id or a queue URL."
+    text = value.strip()
+    if text.isascii() and text.isdigit():
+        return (int(text), None) if int(text) > 0 else (None, "target_queue must be a positive id.")
+    parsed = urlparse(text)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return None, (f"target_queue {value!r} is neither a queue id nor a queue URL "
+                      "(expected e.g. 1234 or https://<org>/api/v1/queues/1234).")
+    parts = [p for p in parsed.path.split("/") if p]
+    if (len(parts) < 2 or parts[-2] != "queues"
+            or not (parts[-1].isascii() and parts[-1].isdigit())):
+        return None, (f"target_queue {value!r} is not a queue URL — expected a path "
+                      "ending in /queues/<id>.")
+    # base_url went through _validate_base_url (api. prefix dropped, api->app rewrite,
+    # default port dropped), so normalise the caller's origin the same way before comparing.
+    connected_host = urlparse(base_url).netloc
+    if _validate_base_url(f"{parsed.scheme}://{parsed.netloc}") != base_url:
+        return None, (f"target_queue {value!r} is on host {parsed.netloc!r}, but this "
+                      f"session is connected to {connected_host!r}. A queue URL from another "
+                      "environment would move the annotation into whichever local queue "
+                      "happens to share that id — pass the id of the queue in THIS org.")
+    return int(parts[-1]), None
+
+
+_MOVE_SCOPE_HINT = (
+    "A queue-scoped user can only move into queues in their own user.queues list, and an "
+    "out-of-scope queue reads as nonexistent rather than forbidden. Check token scope "
+    "(rossum_whoami → queues; an admin's empty list means unscoped) before suspecting the id."
+)
+
+
+@_tool(
+    "rossum_move_annotation",
+    "Moves an annotation to another queue (PATCH /annotations/{id} with queue + schema + "
+    "status). Takes the target queue as an id or URL, reads that queue's schema and sends it "
+    "with the move — the API does NOT retarget the schema itself on this path, so a hand-written "
+    "PATCH that forgets it leaves a hybrid. Same annotation id afterwards. Do not read "
+    "`modifier` as a record of who moved it: a measured move left it null. "
+    "PLAIN MOVE (default): content, metadata, relations and document_relations are carried "
+    "across as-is, and the target schema's formulas do NOT re-evaluate — follow up with "
+    "rossum_refire_annotation mode='validate' if the target's formulas must win. "
+    "REIMPORT=true is the UI's 'Reset data': it RE-EXTRACTS the document in the target queue "
+    "(status 'importing', rir_poll_id cleared, messages cleared). That DISCARDS all extracted "
+    "content and every human edit — values, corrections, line items — and rebuilds them from "
+    "OCR (e-invoices from their XML again); annotation_content.initialize fires in the target "
+    "queue. Metadata and document_relations survive. Never use it on a document someone has "
+    "been correcting unless losing those corrections is the point. "
+    "STATUS GUARD: refuses reviewing (someone has it open), importing/created, exporting and "
+    "in_workflow. Moves from to_review, postponed and failed_import freely. Moves from "
+    "confirmed, exported, failed_export or rejected are unusual (the document already left "
+    "review) and need allow_unusual_status=true — e.g. a Router-style follow-up queue that "
+    "takes exported documents. The status check is best-effort, not atomic with the move: a "
+    "reviewer opening the document in between is not caught. PERMISSIONS: a queue-scoped "
+    "user can only move into queues they "
+    "are assigned to; an out-of-scope target fails as 'Invalid hyperlink' / 404, not 403. "
+    "This is a write operation.",
+    {
+        "type": "object",
+        "required": ["annotation_id", "target_queue"],
+        "properties": {
+            "annotation_id": {
+                "type": "integer",
+                "description": "The annotation ID to move.",
+            },
+            "target_queue": {
+                "type": ["integer", "string"],
+                "description": (
+                    "Queue to move into: a queue id (1234 or \"1234\") or a queue URL "
+                    "(https://<org>/api/v1/queues/1234) on the connected org. Its schema is "
+                    "resolved and sent automatically."
+                ),
+            },
+            "reimport": {
+                "type": "boolean",
+                "description": (
+                    "false (default): plain move — content kept, formulas not re-evaluated. "
+                    "true: re-extract in the target queue (status 'importing') — DISCARDS "
+                    "extracted content and human edits; see the tool description."
+                ),
+            },
+            "target_status": {
+                "type": "string",
+                "enum": ["to_review", "postponed"],
+                "description": (
+                    "Plain move only — status the annotation lands in (default 'to_review'). "
+                    "Not allowed with reimport=true, which always lands in 'importing'."
+                ),
+            },
+            "allow_unusual_status": {
+                "type": "boolean",
+                "description": (
+                    "Permit moving an annotation that is confirmed, exported, failed_export or "
+                    "rejected (default false — refused, because the document already left "
+                    "review). Does not unlock reviewing/importing/exporting/in_workflow."
+                ),
+            },
+        },
+        "additionalProperties": False,
+    },
+    annotations=_WRITE,
+)
+def handle_move_annotation(request_id, arguments):
+    base_url, _ = _ensure_connection(request_id)
+    if not base_url:
+        return
+    annotation_id = arguments["annotation_id"]
+    reimport = bool(arguments.get("reimport"))
+    target_status = arguments.get("target_status")
+    if reimport and target_status is not None:
+        tool_result(
+            request_id,
+            "target_status cannot be combined with reimport=true: a re-import always lands in "
+            "'importing' and settles wherever the import chain puts it. Drop one of the two.",
+            is_error=True,
+        )
+        return
+    if target_status is None:
+        target_status = "to_review"
+    if target_status not in ("to_review", "postponed"):
+        tool_result(
+            request_id,
+            f"target_status {target_status!r} is not supported — use 'to_review' or "
+            "'postponed'.",
+            is_error=True,
+        )
+        return
+    queue_id, err = _parse_queue_ref(arguments["target_queue"], base_url)
+    if err:
+        tool_result(request_id, err, is_error=True)
+        return
+
+    annotation = _http_request(
+        request_id, _resource_url(base_url, "annotations", annotation_id))
+    if annotation is None:
+        return
+    status = annotation.get("status")
+    if status in _MOVE_UNUSUAL_STATUSES:
+        if not arguments.get("allow_unusual_status"):
+            tool_result(
+                request_id,
+                f"Annotation {annotation_id} is '{status}' — it already left review, so "
+                "moving it is unusual. If that is intended (e.g. routing exported documents "
+                "to a follow-up queue), call again with allow_unusual_status=true.",
+                is_error=True,
+            )
+            return
+    elif status not in _MOVE_SAFE_STATUSES:
+        reason = _MOVE_REFUSAL_REASONS.get(status, "that status is not movable")
+        tool_result(
+            request_id,
+            f"Annotation {annotation_id} is '{status}' — refusing to move it: {reason}.",
+            is_error=True,
+        )
+        return
+
+    # Status-aware read: a queue-scoped token sees an out-of-scope queue as nonexistent,
+    # so a 404 here is the place to say so — the PATCH would only echo it back as a
+    # 400 "Invalid hyperlink".
+    q_code, queue = _http_request_status(_resource_url(base_url, "queues", queue_id))
+    if q_code == 404:
+        tool_result(
+            request_id,
+            f"Queue {queue_id} was not found (HTTP 404) — it does not exist, or this token "
+            f"cannot see it. {_MOVE_SCOPE_HINT}",
+            is_error=True,
+        )
+        return
+    if q_code != 200 or not isinstance(queue, dict):
+        _emit_http_error(request_id, q_code, queue)
+        return
+    schema_url = queue.get("schema")
+    if not schema_url:
+        tool_result(
+            request_id,
+            f"Queue {queue_id} has no schema — refusing to move an annotation into it.",
+            is_error=True,
+        )
+        return
+    target_queue_url = queue.get("url") or _resource_url(base_url, "queues", queue_id)
+
+    source_queue_id = _id_from_url(annotation.get("queue"))
+    source_schema_id = _id_from_url(annotation.get("schema"))
+    target_schema_id = _id_from_url(schema_url)
+    if source_queue_id == queue_id:
+        if reimport:
+            tool_result(
+                request_id,
+                f"Annotation {annotation_id} is already in queue {queue_id}. To re-extract it "
+                "in place, use rossum_refire_annotation mode='reextract' (same request body, "
+                "and it waits for the import to settle).",
+                is_error=True,
+            )
+            return
+        if source_schema_id == target_schema_id:
+            tool_result(
+                request_id,
+                f"Annotation {annotation_id} is already in queue {queue_id} on its schema "
+                f"{target_schema_id} — nothing to move.",
+                is_error=True,
+            )
+            return
+        # Same queue but a foreign schema (e.g. left behind by a cross-queue copy): the
+        # PATCH below realigns the schema, which is a legitimate reason to "move" in place.
+
+    body = {"queue": target_queue_url, "schema": schema_url}
+    if reimport:
+        body.update({"status": "importing", "rir_poll_id": None, "messages": []})
+    else:
+        body["status"] = target_status
+
+    result = _http_request(
+        request_id, _resource_url(base_url, "annotations", annotation_id),
+        method="PATCH", body=body,
+    )
+    if result is None:
+        return  # error already emitted by _http_request
+
+    if reimport:
+        note = (
+            f"Re-import started in queue {queue_id}: extraction re-runs there and "
+            "annotation_content.initialize fires on the target queue's hooks. Extracted "
+            "content and human edits from before the move are being DISCARDED and rebuilt "
+            "(e-invoices from their XML). Metadata and document_relations are kept. Poll "
+            "rossum_get_annotation until status leaves 'importing'."
+        )
+    else:
+        note = (
+            f"Plain move into queue {queue_id} (schema {target_schema_id}): content, metadata, "
+            "relations and document_relations carried across unchanged. No content chain ran "
+            "— the target schema's formulas did NOT re-evaluate, so formula fields still hold "
+            "the source queue's values. Run rossum_refire_annotation mode='validate' to "
+            "recompute them on the target schema."
+        )
+    if status == "failed_import" and not reimport:
+        note += (" WARNING: it was 'failed_import', so it never extracted — it now sits in "
+                 f"queue {queue_id} without extracted content and no import retry. Move it "
+                 "again with reimport=true to run the import in this queue.")
+    out = {
+        "annotation_id": result.get("id", annotation_id),
+        "status": result.get("status"),
+        "queue_id": _id_from_url(result.get("queue")),
+        "schema_id": _id_from_url(result.get("schema")),
+        "modifier_id": _id_from_url(result.get("modifier")),
+        "modified_at": result.get("modified_at"),
+        "previous": {
+            "status": status,
+            "queue_id": source_queue_id,
+            "schema_id": source_schema_id,
+        },
+        "reimport": reimport,
+        "note": note,
+    }
     tool_result(request_id, json.dumps(out, indent=2))
 
 
